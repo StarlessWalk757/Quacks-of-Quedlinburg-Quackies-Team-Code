@@ -7,7 +7,7 @@ public class QuacksFrame extends JFrame {
     private ArrayList<String> PLAYER_NAMES;
     private TitlePanel titlePanel;
     private SetupPanel setupPanel;
-    private GamePanel gamePanel;
+    private QuacksPanel quacksPanelPanel;
     private BooksPanel booksPanel;
     Game g;
 
@@ -29,7 +29,7 @@ public class QuacksFrame extends JFrame {
     }
 
     public void showGame() {
-        add(new GamePanel());
+        add(new QuacksPanel(this, g));
     }
 
     public void showBooks(boolean buyMode) {

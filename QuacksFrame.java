@@ -6,14 +6,14 @@ public class QuacksFrame extends JFrame {
     private int HEIGHT = 720;
     private ArrayList<String> PLAYER_NAMES;
     private TitlePanel titlePanel;
-    private SetupPanel setupPanel;
-    private QuacksPanel quacksPanelPanel;
+    private SetUpPanel setupPanel;
+    private QuacksPanel quacksPanel;
     private BooksPanel booksPanel;
     Game g;
 
     public QuacksFrame(String title) {
-        PLAYER_NAMES = new ArrayList<>(Arrays.asList("You", "Robot 1", "Robot 2", "Robot 3"));
         super(title);
+        PLAYER_NAMES = new ArrayList<>(Arrays.asList("You", "Robot 1", "Robot 2", "Robot 3"));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(WIDTH, HEIGHT);
         startGame(1);
@@ -21,19 +21,19 @@ public class QuacksFrame extends JFrame {
     }
 
     public void showTitle() {
-        add(new TitlePanel(this));
+        titlePanel = new TitlePanel(this);
     }
 
     public void showSetup() {
-        add(new SetupPanel(this));
+        setupPanel = new SetUpPanel(this);
     }
 
     public void showGame() {
-        add(new QuacksPanel(this, g));
+        quacksPanel = new QuacksPanel(this, g);
     }
 
     public void showBooks(boolean buyMode) {
-        add(new BooksPanel(this, g));
+        booksPanel = new BooksPanel(this);
     }
 
     public void startGame(int version) {
@@ -42,6 +42,9 @@ public class QuacksFrame extends JFrame {
     }
 
     public void switchTo(JPanel p) {
+        getContentPane().removeAll();
         add(p);
+        revalidate();
+        repaint();
     }
 }

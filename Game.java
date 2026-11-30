@@ -11,16 +11,342 @@ public class Game {
     private int version;
     private final int MAX_ROUNDS = 9;
 
+    private ArrayList<String> events;
+
     public Game(ArrayList<String> playerNames, int version) {
-        players = new ArrayList<>();
+        this.version = version;
+        players = new ArrayList<Player>();
         scoreboard = new Scoreboard();
         shop = new Shop(version);
         bonusDie = new BonusDie();
         fortuneDeck = new FortuneDeck();
-        currentFortune = new FortuneCard();
+        currentFortune = null;
+        round = 0;
+        events = new ArrayList<String>();
+
         for (int i = 0; i < playerNames.size(); i++) {
-            players.add(new Player(playerNames.get(i), version));
+            Player p;
+            if (i == 0) {
+                p = new Player(playerNames.get(i), version);
+            } else {
+                p = new AIPlayer(playerNames.get(i), version);
+            }
+            giveStartingChips(p);
+            players.add(p);
         }
     }
 
+    private void giveStartingChips(Player p) {
+        ArrayList<Token> chips = p.getTokenList();
+        for (int i = 0; i < 4; i++) {
+            chips.add(new WhiteCherryBomb(1, version));
+        }
+        chips.add(new WhiteCherryBomb(2, version));
+        chips.add(new WhiteCherryBomb(2, version));
+        chips.add(new WhiteCherryBomb(3, version));
+        chips.add(new OrangePumpkin(version));
+        chips.add(new GreenSpider(1, version));
+    }
+
+    public void playRound() {
+        round++;
+        events.add("Round " + round + " begins");
+
+        if (round == 6) {
+            for (int i = 0; i < players.size(); i++) {
+                players.get(i).getTokenList().add(new WhiteCherryBomb(1, version));
+            }
+            events.add("Round 6: everyone adds a white 1 to their chips");
+        }
+
+        for (int i = 0; i < players.size(); i++) {
+            players.get(i).setMaxCherryBombNum(7);
+        }
+
+        revealFortune();
+        giveRatTails();
+        for (int i = 0; i < players.size(); i++) {
+            brewingPhase(players.get(i));
+        }
+    }
+
+    public void revealFortune() {
+        currentFortune = fortuneDeck.drawCard();
+        if (currentFortune == null) {
+            return;
+        }
+        events.add("Fortune: " + currentFortune.getDescription());
+
+        int id = currentFortune.getFortuneID();
+        if (id == 5) {
+            for (int i = 0; i < players.size(); i++) {
+                applyBonus(players.get(i), bonusDie.roll());
+            }
+        } else if (id == 6) {
+            int fewest = fewestPoints();
+            for (int i = 0; i < players.size(); i++) {
+                Player p = players.get(i);
+                if (p.getNumVictoryPts() == fewest) {
+                    p.getTokenList().add(new GreenSpider(1, version));
+                    events.add(p.getPlayerName() + " gets a green 1");
+                }
+            }
+        } else if (id == 11) {
+            for (int i = 0; i < players.size(); i++) {
+                players.get(i).moveDroplet(1);
+            }
+        } else if (id == 12) {
+            int fewest = players.get(0).getNumRubies();
+            for (int i = 1; i < players.size(); i++) {
+                fewest = Math.min(fewest, players.get(i).getNumRubies());
+            }
+            for (int i = 0; i < players.size(); i++) {
+                if (players.get(i).getNumRubies() == fewest) {
+                    players.get(i).addRubies(1);
+                }
+            }
+        } else if (id == 15) {
+            for (int i = 0; i < players.size(); i++) {
+                players.get(i).setMaxCherryBombNum(9);
+            }
+        }
+    }
+
+    public void giveRatTails() {
+        int leaderPoints = mostPoints();
+        for (int i = 0; i < players.size(); i++) {
+            Player p = players.get(i);
+            int tails = scoreboard.countRatTails(leaderPoints, p.getNumVictoryPts());
+            if (fortuneIs(2)) {
+                tails = tails * 2;
+            }
+            p.setRatTails(tails);
+        }
+    }
+
+    public void brewingPhase(Player p) {
+        p.resetRound();
+    }
+
+    public void evaluationPhase() {
+        int furthest = -1;
+        for (int i = 0; i < players.size(); i++) {
+            Player p = players.get(i);
+            if (!p.hasExploded()) {
+                furthest = Math.max(furthest, lastChipSpace(p));
+            }
+        }
+        if (furthest >= 0) {
+            int rolls = 1;
+            if (fortuneIs(13)) {
+                rolls = 2;
+            }
+            for (int i = 0; i < players.size(); i++) {
+                Player p = players.get(i);
+                if (!p.hasExploded() && lastChipSpace(p) == furthest) {
+                    for (int r = 0; r < rolls; r++) {
+                        applyBonus(p, bonusDie.roll());
+                    }
+                }
+            }
+        }
+
+        for (int i = 0; i < players.size(); i++) {
+            Player p = players.get(i);
+            ArrayList<Token> placed = p.getPlacedTokens();
+            for (int j = 0; j < placed.size(); j++) {
+                placed.get(j).onEvaluate(p, this);
+            }
+        }
+
+        for (int i = 0; i < players.size(); i++) {
+            Player p = players.get(i);
+            CauldronTile space = scoringSpace(p);
+
+            if (space.containsRuby()) {
+                p.addRubies(1);
+                if (fortuneIs(20)) {
+                    p.addRubies(1);
+                }
+                if (fortuneIs(21)) {
+                    p.addVP(2);
+                }
+                events.add(p.getPlayerName() + " gets a ruby");
+            }
+
+            if (!p.hasExploded()) {
+                p.addVP(space.getVictoryPoints());
+                p.setMoney(space.getMoney());
+                events.add(p.getPlayerName() + ": +" + space.getVictoryPoints()
+                        + " points, " + space.getMoney() + " coins to spend");
+            } else if (wantsMoneyAfterExploding()) {
+                p.setMoney(space.getMoney());
+                events.add(p.getPlayerName() + " exploded and takes "
+                        + space.getMoney() + " coins");
+            } else {
+                p.setMoney(0);
+                p.addVP(space.getVictoryPoints());
+                events.add(p.getPlayerName() + " exploded and takes "
+                        + space.getVictoryPoints() + " points");
+            }
+        }
+    }
+
+    private boolean wantsMoneyAfterExploding() {
+        return round <= 5;
+    }
+
+    public void buyPhase(Player p) {
+        if (!(p instanceof AIPlayer)) {
+            return;
+        }
+        AIPlayer ai = (AIPlayer) p;
+
+        ArrayList<Token> wanted = ai.chooseChips(shop.getAvailable(round));
+        for (int i = 0; i < wanted.size(); i++) {
+            if (shop.buy(ai, wanted.get(i))) {
+                events.add(ai.getPlayerName() + " bought " + chipName(wanted.get(i)));
+            }
+        }
+
+        while (ai.wantsDroplet() && ai.getNumRubies() >= 2) {
+            ai.spendRubies(2);
+            ai.moveDroplet(1);
+            events.add(ai.getPlayerName() + " moves its droplet");
+        }
+    }
+
+    public void endGame() {
+        for (int i = 0; i < players.size(); i++) {
+            Player p = players.get(i);
+            int bonus = p.getMoney() / 5 + p.getNumRubies() / 2;
+            p.addVP(bonus);
+            events.add(p.getPlayerName() + ": +" + bonus + " points from leftover coins and rubies");
+        }
+    }
+
+    public ArrayList<Player> getWinners() {
+        int best = mostPoints();
+        ArrayList<Player> winners = new ArrayList<Player>();
+        for (int i = 0; i < players.size(); i++) {
+            if (players.get(i).getNumVictoryPts() == best) {
+                winners.add(players.get(i));
+            }
+        }
+        return winners;
+    }
+
+    public boolean isLastRound() {
+        return round >= MAX_ROUNDS;
+    }
+
+    private void applyBonus(Player p, String face) {
+        if (face.equals("1 VP")) {
+            p.addVP(1);
+        } else if (face.equals("2 VP")) {
+            p.addVP(2);
+        } else if (face.equals("Ruby")) {
+            p.addRubies(1);
+        } else if (face.equals("Droplet")) {
+            p.moveDroplet(1);
+        } else if (face.equals("Pumpkin")) {
+            p.getTokenList().add(new OrangePumpkin(version));
+        }
+        events.add(p.getPlayerName() + " rolls the bonus die: " + face);
+    }
+
+    private int lastChipSpace(Player p) {
+        ArrayList<CauldronTile> pot = p.getCauldron().pot;
+        for (int i = pot.size() - 1; i >= 0; i--) {
+            if (pot.get(i).getToken() != null) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    private CauldronTile scoringSpace(Player p) {
+        ArrayList<CauldronTile> pot = p.getCauldron().pot;
+        int index = lastChipSpace(p) + 1;
+        if (index >= pot.size()) {
+            index = pot.size() - 1;
+        }
+        return pot.get(index);
+    }
+
+    private boolean fortuneIs(int id) {
+        return currentFortune != null && currentFortune.getFortuneID() == id;
+    }
+
+    private int mostPoints() {
+        int most = players.get(0).getNumVictoryPts();
+        for (int i = 1; i < players.size(); i++) {
+            most = Math.max(most, players.get(i).getNumVictoryPts());
+        }
+        return most;
+    }
+
+    private int fewestPoints() {
+        int fewest = players.get(0).getNumVictoryPts();
+        for (int i = 1; i < players.size(); i++) {
+            fewest = Math.min(fewest, players.get(i).getNumVictoryPts());
+        }
+        return fewest;
+    }
+
+    public static String chipName(Token t) {
+        String color = "chip";
+        if (t instanceof WhiteCherryBomb) {
+            color = "white";
+        } else if (t instanceof OrangePumpkin) {
+            color = "orange";
+        } else if (t instanceof RedToadstool) {
+            color = "red";
+        } else if (t instanceof BlueSkulls) {
+            color = "blue";
+        } else if (t instanceof YellowMandrake) {
+            color = "yellow";
+        } else if (t instanceof GreenSpider) {
+            color = "green";
+        } else if (t instanceof PurpleGhost) {
+            color = "purple";
+        } else if (t instanceof BlackMoth) {
+            color = "black";
+        }
+        return color + " " + t.getNumSpaces();
+    }
+
+    public ArrayList<String> pollEvents() {
+        ArrayList<String> copy = new ArrayList<String>(events);
+        events.clear();
+        return copy;
+    }
+
+    public int getRound() {
+        return round;
+    }
+
+    public int getMaxRounds() {
+        return MAX_ROUNDS;
+    }
+
+    public ArrayList<Player> getPlayers() {
+        return players;
+    }
+
+    public Shop getShop() {
+        return shop;
+    }
+
+    public Scoreboard getScoreboard() {
+        return scoreboard;
+    }
+
+    public int getVersion() {
+        return version;
+    }
+
+    public FortuneCard getCurrentFortune() {
+        return currentFortune;
+    }
 }

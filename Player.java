@@ -30,8 +30,20 @@ public class Player {
         maxCherryBombNum = 7;
     }
 
-    public void useFlask() {
-        hasFlask = false;
+    public void stopDrawing() {
+        stopped = true;
+    }
+
+    public boolean useFlask() {
+        if(hasFlask) {
+            Token x = cauldron.getLastSpace().getToken();
+            fillBag(x);
+            hasFlask = false;
+            return true;
+        }
+        else {
+            return false;
+        }
     }
 
     public  void moveDroplet(int c) {

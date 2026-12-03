@@ -38,4 +38,10 @@ public class FortuneDeck {
             deck.add(new FortuneCard(i, cardTexts[i], true));
         }
     }
+
+    public FortuneCard drawCard() {
+        Collections.shuffle(deck);
+        FortuneCard x = deck.remove(0);
+        return x;
+    }
 }

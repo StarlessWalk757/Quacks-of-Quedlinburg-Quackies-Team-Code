@@ -1,4 +1,3 @@
-
 import java.util.ArrayList;
 public class AIPlayer extends Player {
     private double riskTolerance;
@@ -28,7 +27,7 @@ public class AIPlayer extends Player {
 
         Token token = getBag().get(i);
 
-        if (token.getName().equalsIgnoreCase("white")
+        if (token.getName().equalsIgnoreCase("White Cherry Bomb")
                 && token.getNumSpaces() > safeLimit) {
 
             badChips++;
@@ -66,7 +65,7 @@ public class AIPlayer extends Player {
         }
 
 
-        if (!drawn.getName().equalsIgnoreCase("white")) {
+        if (!drawn.getName().equalsIgnoreCase("White Cherry Bomb")) {
             return false;
         }
 
@@ -175,7 +174,7 @@ public class AIPlayer extends Player {
 
         Token token = getPlacedTokens().get(i);
 
-        if (token.getName().equalsIgnoreCase("white")) {
+        if (token.getName().equalsIgnoreCase("White Cherry Bomb")) {
             total += token.getNumSpaces();
         }
     }

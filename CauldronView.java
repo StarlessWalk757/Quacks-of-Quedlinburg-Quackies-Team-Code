@@ -1,15 +1,8 @@
 import java.awt.*;
+import java.util.*;
 import javax.imageio.ImageIO;
 public class CauldronView {
-private static int[][] SPOTS = {
-       {50, 50}, {53, 52}, {57, 55}, {60, 50}, {58, 45},
-       {53, 43}, {48, 45}, {45, 50}, {47, 56}, {52, 60},
-       {58, 60}, {63, 56}, {65, 48}, {62, 40}, {55, 38},
-       {48, 38}, {42, 43}, {40, 50}, {42, 58}, {48, 64},
-       {55, 66}, {62, 64}, {67, 57}, {69, 48}, {66, 38},
-       {58, 33}, {50, 33}, {42, 37}, {37, 45}, {36, 54},
-       {40, 62}, {46, 68}, {54, 70}, {62, 68}, {68, 60}
-   };
+private static int[][] SPOTS = ;
    private Player player;
    private String boardImage;
    private int x, y, width, height;
@@ -32,7 +25,7 @@ private static int[][] SPOTS = {
    public void draw(Graphics g) {
        if (cauldronImg != null) {
            g.drawImage(cauldronImg, x, y, width, height, null);
-           g.setColor(Color.purple);
+           g.setColor(new Color(128, 0, 128));
            g.drawRect(x, y, width, height);
        } else {
            g.setColor(Color.LIGHT_GRAY);
@@ -41,9 +34,11 @@ private static int[][] SPOTS = {
            g.drawRect(x, y, width, height);
        }
 
+        
 
+        ArrayList<Token> tokens = player.getCauldron().getPlacedTokens();
        if (player != null && player.getCauldron() != null) {
-           for (int i = 0; i < player.getCauldron().size(); i++) {
+           for (int i = 0; i < tokens.size(); i++) {
                if (i < SPOTS.length) {
                    int centerX = x + (width * SPOTS[i][0]) / 100;
                    int centerY = y + (height * SPOTS[i][1]) / 100;
@@ -70,18 +65,18 @@ private static int[][] SPOTS = {
        String status;
        if (player != null) {
            name = player.getPlayerName();
-           rubies = player.getRubies();
+           rubies = player.getNumRubies();
            if (player.hasExploded()) {
                status = "Exploded";
 	             g.setColor(Color.orange);
                g.drawRect(x, y, width, height);
            } else if (player.isStopped()) {
                status = "Stopped";
-               g.setColor(Color.purple);
+               g.setColor(new Color(128, 0, 128));
                g.drawRect(x, y, width, height);
            } else {
                status = "Brewing";
-               g.setColor(Color.purple);
+               g.setColor(new Color(128, 0, 128));
                g.drawRect(x, y, width, height);
            }
        } else {

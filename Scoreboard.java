@@ -15,4 +15,24 @@ public class Scoreboard {
             temp = temp.getNext();
         }
     }
+
+    public int countRatTails(int x, int y) {
+        Node temp = head;
+        while(temp.getVictoryPoint() != y) {
+            temp = temp.getNext();
+        }
+        Node temp2 = temp;
+        while(temp2.getVictoryPoint() != x) {
+            temp2 = temp2.getNext();
+        }
+        int count = 0; 
+        while(temp != temp2) {
+            if(temp.hasRatTailAfter()) {
+                count++;
+            }
+            temp = temp.getNext();
+        }
+
+        return count;
+    }
 }

@@ -30,6 +30,10 @@ public class Player {
         maxCherryBombNum = 7;
     }
 
+    public void useFlask() {
+        hasFlask = false;
+    }
+
     public  void moveDroplet(int c) {
         dropletLocation = dropletLocation + c;
     }
@@ -89,6 +93,12 @@ public class Player {
         }
     }
 
+    public void resetRound() {
+        money = 0;
+        ratTails = 0;
+        boughtThisRound = new ArrayList<>();
+    }
+
     public String getPlayerName() {
         return playerName;
     }
@@ -109,6 +119,10 @@ public class Player {
         return money;
     }
 
+    public void setMoney(int m) {
+        money = m;
+    }
+
     public int getDropletLocation() {
         return dropletLocation;
     }
@@ -119,6 +133,10 @@ public class Player {
 
     public int getRatTails() {
         return ratTails;
+    }
+
+    public void setRatTails(int v) {
+        ratTails = v;
     }
 
     public boolean isHasFlask() {

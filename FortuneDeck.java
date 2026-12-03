@@ -31,11 +31,12 @@ public class FortuneDeck {
 
         deck = new ArrayList<>();
 
-        for(int i = 0; i < 12; i++){
+        for(int i = 0; i < 13; i++){
             deck.add(new FortuneCard(i, cardTexts[i], false));
         }
-        for(int i = 12; i < 24; i++){
+        for(int i = 13; i < 24; i++){
             deck.add(new FortuneCard(i, cardTexts[i], true));
         }
+        Collections.shuffle(deck);
     }
 }

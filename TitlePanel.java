@@ -1,4 +1,3 @@
-
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseListener;
@@ -16,7 +15,7 @@ public class TitlePanel extends JPanel implements MouseListener {
     public TitlePanel(QuacksFrame frame) {
         this.frame = frame;
 
-        Image backgroundImage = ImageStorage.backgroundImage;
+        Image backgroundImage = images.backgroundImage;
 
         playButton = new Rectangle();
         helpButton = new Rectangle();

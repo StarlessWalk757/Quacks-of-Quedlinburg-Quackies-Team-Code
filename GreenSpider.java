@@ -2,8 +2,6 @@ import java.util.*;
 
 public class GreenSpider extends Token {
 
-    private int cost;
-
     public GreenSpider(int n, int v) {
         super(n, "", v);
         String d = "";
@@ -32,12 +30,14 @@ public class GreenSpider extends Token {
         } else if (n == 4 && v == 3) {
             cost = 21;
         }
+        setName("Green Spider");
     }
 
     public void onEvaluate(Player p, Game g) {
         if (getVersion() == 1) {
             ArrayList<Token> tokens = p.getPlacedTokens();
-            if (tokens.getLast() == this || tokens.get(tokens.size() - 2) == this) {
+            int size = tokens.size();
+            if ((size >= 1 && tokens.get(size - 1) == this) || (size >= 2 && tokens.get(size - 2) == this)) {
                 p.addRubies(1);
             }
         }

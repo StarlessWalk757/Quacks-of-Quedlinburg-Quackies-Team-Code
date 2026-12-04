@@ -30,6 +30,8 @@ public class SetUpPanel extends JPanel implements MouseListener {
     }
 
     private void loadImages() {
+        versionRats = new Image[4];
+        versionSpellbooks = new Image[4];
         try {
             parchmentBackground = ImageIO.read(getClass().getResource("/images/parchment_bg.jpg"));
             chooseVersionBanner = ImageIO.read(getClass().getResource("/images/choose_version_banner.png"));

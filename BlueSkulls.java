@@ -11,22 +11,37 @@ public class BlueSkulls extends Token {
         } else if (n == 4) {
             cost = 19;
         }
+        setName("Blue Skulls");
     }
 
     public void onPlace(Player p, Game g) {
-        ArrayList<Token> tokens = p.getPlacedTokens();
-        Token temp = tokens.getLast();
-        Collections.shuffle(tokens);
-        if (temp.getNumSpaces() == 1) {
-            Token first = tokens.get(0);
-        } else if (temp.getNumSpaces() == 2) {
-            Token first = tokens.get(0);
-            Token second = tokens.get(1);
-        } else if (temp.getNumSpaces() == 3) {
-            Token first = tokens.get(0);
-            Token second = tokens.get(1);
-            Token third = tokens.get(2);
-            Token fourth = tokens.get(3);
+        ArrayList<Token> drawn = new ArrayList<Token>();
+        for (int i = 0; i < getNumSpaces(); i++) {
+            Token t = p.drawToken();
+            if (t != null) {
+                drawn.add(t);
+            }
+        }
+
+        Token chosen = null;
+        for (int i = 0; i < drawn.size(); i++) {
+            Token t = drawn.get(i);
+            if (!(t instanceof WhiteCherryBomb)) {
+                if (chosen == null || t.getNumSpaces() > chosen.getNumSpaces()) {
+                    chosen = t;
+                }
+            }
+        }
+
+        for (int i = 0; i < drawn.size(); i++) {
+            if (drawn.get(i) != chosen) {
+                p.fillBag(drawn.get(i));
+            }
+        }
+
+        if (chosen != null) {
+            p.placeToken(chosen);
+            chosen.onPlace(p, g);
         }
     }
 }

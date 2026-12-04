@@ -18,8 +18,6 @@ public class Player {
     private ArrayList<Token> tokenList;
     private int maxCherryBombNum;
 
-    
-
     public Player(String name, int ver) {
         playerName = name;
         version = ver;
@@ -28,26 +26,38 @@ public class Player {
         tokenList = new ArrayList<>();
         cauldron = new Cauldron();
         maxCherryBombNum = 7;
+        hasFlask = true;
+    }
+
+    public boolean useFlask() {
+        if (!hasFlask) {
+            return false;
+        }
+        Token last = cauldron.removeLast();
+        if (last == null) {
+            return false;
+        }
+        bag.add(last);
+        int index = cauldron.lastChipIndex();
+        if (index < 0) {
+            potPosition = startPosition();
+        } else {
+            potPosition = index;
+        }
+        hasFlask = false;
+        updateExploded();
+        return true;
     }
 
     public void stopDrawing() {
         stopped = true;
     }
 
-    public boolean useFlask() {
-        if(hasFlask) {
-            Token x = cauldron.getLastSpace().getToken();
-            fillBag(x);
-            hasFlask = false;
-            return true;
-        }
-        else {
-            return false;
-        }
-    }
-
-    public  void moveDroplet(int c) {
+    public void moveDroplet(int c) {
         dropletLocation = dropletLocation + c;
+        if (dropletLocation > cauldron.getTotalSpaces() - 1) {
+            dropletLocation = cauldron.getTotalSpaces() - 1;
+        }
     }
 
     public void addVP(int j) {
@@ -70,12 +80,42 @@ public class Player {
     }
 
     public void placeToken(Token t) {
-        cauldron.placeToken(t);
+        potPosition = potPosition + t.getNumSpaces();
+        if (potPosition > cauldron.getTotalSpaces() - 1) {
+            potPosition = cauldron.getTotalSpaces() - 1;
+        }
+        cauldron.placeAt(potPosition, t);
     }
-    public void updateExploded(){
+
+    public void moveLastToken(int spaces) {
+        int index = cauldron.lastChipIndex();
+        if (index < 0 || spaces <= 0) {
+            return;
+        }
+        Token t = cauldron.removeLast();
+        potPosition = index + spaces;
+        if (potPosition > cauldron.getTotalSpaces() - 1) {
+            potPosition = cauldron.getTotalSpaces() - 1;
+        }
+        cauldron.placeAt(potPosition, t);
+    }
+
+    public void returnToBag(Token t) {
+        if (cauldron.remove(t)) {
+            bag.add(t);
+            updateExploded();
+        }
+    }
+
+    public int getWhiteChipTotal() {
+        return cauldron.whiteTotal();
+    }
+
+    public void updateExploded() {
         exploded = cauldron.checkExploded(maxCherryBombNum);
     }
-    public boolean hasExploded(){
+
+    public boolean hasExploded() {
         return exploded;
     }
 
@@ -91,24 +131,37 @@ public class Player {
         numRubies += n;
     }
 
-    public void spendRubies(int n){
+    public void spendRubies(int n) {
         numRubies -= n;
     }
 
-    public boolean refillFlask(){
-        if(numRubies >= 2){
+    public boolean refillFlask() {
+        if (numRubies >= 2) {
             numRubies -= 2;
             hasFlask = true;
             return true;
-        }else{
+        } else {
             return false;
         }
     }
 
     public void resetRound() {
         money = 0;
-        ratTails = 0;
         boughtThisRound = new ArrayList<>();
+        cauldron = new Cauldron();
+        bag = new ArrayList<>(tokenList);
+        Collections.shuffle(bag);
+        exploded = false;
+        stopped = false;
+        potPosition = startPosition();
+    }
+
+    private int startPosition() {
+        int start = dropletLocation + ratTails;
+        if (start > cauldron.getTotalSpaces() - 1) {
+            start = cauldron.getTotalSpaces() - 1;
+        }
+        return start;
     }
 
     public String getPlayerName() {
@@ -174,7 +227,8 @@ public class Player {
     public int getMaxCherryBombNum() {
         return maxCherryBombNum;
     }
-    public void setMaxCherryBombNum(int n){
+
+    public void setMaxCherryBombNum(int n) {
         maxCherryBombNum = n;
     }
 }

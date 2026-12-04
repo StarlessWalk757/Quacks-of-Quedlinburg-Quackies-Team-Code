@@ -15,7 +15,6 @@ public class QuacksFrame extends JFrame {
         PLAYER_NAMES = new ArrayList<>(Arrays.asList("You", "Robot 1", "Robot 2", "Robot 3"));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(WIDTH, HEIGHT);
-        setResizable(false);
         showTitle();
         setVisible(true);
     }

@@ -30,6 +30,8 @@ public class CauldronView {
     public void draw(Graphics g) {
         if (cauldronImg != null) {
             g.drawImage(cauldronImg, x, y, width, height, null);
+            g.setColor(new Color(128, 0, 128));
+            g.drawRect(x, y, width, height);
         } else {
             g.setColor(Color.LIGHT_GRAY);
             g.fillRect(x, y, width, height);
@@ -94,10 +96,16 @@ public class CauldronView {
             rubies = player.getRubies();
             if (player.hasExploded()) {
                 status = "Exploded";
+                g.setColor(Color.orange);
+                g.drawRect(x, y, width, height);
             } else if (player.isStopped()) {
                 status = "Stopped";
+                g.setColor(new Color(128, 0, 128));
+                g.drawRect(x, y, width, height);
             } else {
                 status = "Brewing";
+                g.setColor(new Color(128, 0, 128));
+                g.drawRect(x, y, width, height);
             }
         } else {
             name = "Player";

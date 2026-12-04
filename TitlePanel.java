@@ -15,7 +15,7 @@ public class TitlePanel extends JPanel implements MouseListener {
     public TitlePanel(QuacksFrame frame) {
         this.frame = frame;
 
-        Image backgroundImage = ImageIO.read(getClass().getResource("/images/parchment_bg.png"));
+        Image backgroundImage = ImageIO.read(getClass().getResource("/images/background.png"));
 
         playButton = new Rectangle();
         helpButton = new Rectangle();

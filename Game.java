@@ -262,7 +262,7 @@ public class Game {
                 return i;
             }
         }
-        return 0;
+        return p.getPotPosition();
     }
 
     private CauldronTile scoringSpace(Player p) {

@@ -1,4 +1,3 @@
-
 import javax.swing.*;
 import javax.imageio.ImageIO;
 import java.awt.*;
@@ -29,13 +28,12 @@ public class TitlePanel extends JPanel implements MouseListener {
             backgroundImage = ImageIO.read(getClass().getResource("/images/background.png"));
 
             rules = new Image[] {
-                ImageIO.read(getClass().getResource("/images/rules1.png")),
-                ImageIO.read(getClass().getResource("/images/rules2.png")),
-                ImageIO.read(getClass().getResource("/images/rules3.png")),
-                ImageIO.read(getClass().getResource("/images/rules4.png"))
+                    ImageIO.read(getClass().getResource("/images/rules1.png")),
+                    ImageIO.read(getClass().getResource("/images/rules2.png")),
+                    ImageIO.read(getClass().getResource("/images/rules3.png")),
+                    ImageIO.read(getClass().getResource("/images/rules4.png"))
             };
-        }
-        catch (IOException e) {
+        } catch (Exception e) {
             e.printStackTrace();
         }
 
@@ -58,12 +56,11 @@ public class TitlePanel extends JPanel implements MouseListener {
         int imageHeight = currentImage.getHeight(null);
 
         double scale = Math.min(
-            getWidth() / (double) imageWidth,
-            getHeight() / (double) imageHeight
-        );
+                getWidth() / (double) imageWidth,
+                getHeight() / (double) imageHeight);
 
-        int width = (int)(imageWidth * scale);
-        int height = (int)(imageHeight * scale);
+        int width = (int) (imageWidth * scale);
+        int height = (int) (imageHeight * scale);
 
         int x = (getWidth() - width) / 2;
         int y = (getHeight() - height) / 2;
@@ -72,57 +69,45 @@ public class TitlePanel extends JPanel implements MouseListener {
 
         if (showingHelp) {
 
-            // Exit button
             exitButton.setBounds(
-                x + (int)(25 * scale),
-                y + (int)(34 * scale),
-                (int)(60 * scale),
-                (int)(50 * scale)
-            );
+                    x + (int) (25 * scale),
+                    y + (int) (34 * scale),
+                    (int) (60 * scale),
+                    (int) (50 * scale));
 
-            // Back button
             if (rulesPage > 0) {
                 backButton.setBounds(
-                    x + (int)(802 * scale),
-                    y + (int)(9 * scale),
-                    (int)(66 * scale),
-                    (int)(53 * scale)
-                );
-            }
-            else {
+                        x + (int) (802 * scale),
+                        y + (int) (9 * scale),
+                        (int) (66 * scale),
+                        (int) (53 * scale));
+            } else {
                 backButton.setBounds(0, 0, 0, 0);
             }
 
-            // Next button
             if (rulesPage < rules.length - 1) {
                 nextButton.setBounds(
-                    x + (int)(884 * scale),
-                    y + (int)(9 * scale),
-                    (int)(70 * scale),
-                    (int)(53 * scale)
-                );
-            }
-            else {
+                        x + (int) (884 * scale),
+                        y + (int) (9 * scale),
+                        (int) (70 * scale),
+                        (int) (53 * scale));
+            } else {
                 nextButton.setBounds(0, 0, 0, 0);
             }
         }
 
         else {
-            // Play button
             playButton.setBounds(
-                x + (int)(335 * scale),
-                y + (int)(309 * scale),
-                (int)(150 * scale),
-                (int)(75 * scale)
-            );
+                    x + (int) (335 * scale),
+                    y + (int) (309 * scale),
+                    (int) (150 * scale),
+                    (int) (75 * scale));
 
-            // Help button
             helpButton.setBounds(
-                x + (int)(700 * scale),
-                y + (int)(355 * scale),
-                (int)(110 * scale),
-                (int)(77 * scale)
-            );
+                    x + (int) (700 * scale),
+                    y + (int) (355 * scale),
+                    (int) (110 * scale),
+                    (int) (77 * scale));
         }
     }
 
@@ -131,11 +116,9 @@ public class TitlePanel extends JPanel implements MouseListener {
         if (showingHelp) {
             if (exitButton.contains(e.getPoint())) {
                 showingHelp = false;
-            }
-            else if (rulesPage > 0 && backButton.contains(e.getPoint())) {
+            } else if (rulesPage > 0 && backButton.contains(e.getPoint())) {
                 rulesPage--;
-            }
-            else if (rulesPage < rules.length - 1 && nextButton.contains(e.getPoint())) {
+            } else if (rulesPage < rules.length - 1 && nextButton.contains(e.getPoint())) {
                 rulesPage++;
             }
 
@@ -146,15 +129,22 @@ public class TitlePanel extends JPanel implements MouseListener {
             frame.showSetup();
         }
 
-        else if (helpButton.contains(e.getPoint())) {
+        else if (helpButton.contains(e.getPoint()) && rules != null) {
             showingHelp = true;
             rulesPage = 0;
             repaint();
         }
     }
 
-    public void mousePressed(MouseEvent e) {}
-    public void mouseReleased(MouseEvent e) {}
-    public void mouseEntered(MouseEvent e) {}
-    public void mouseExited(MouseEvent e) {}
+    public void mousePressed(MouseEvent e) {
+    }
+
+    public void mouseReleased(MouseEvent e) {
+    }
+
+    public void mouseEntered(MouseEvent e) {
+    }
+
+    public void mouseExited(MouseEvent e) {
+    }
 }

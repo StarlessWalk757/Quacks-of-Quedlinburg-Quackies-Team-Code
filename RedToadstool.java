@@ -11,6 +11,7 @@ public class RedToadstool extends Token {
         } else if (n == 4) {
             cost = 16;
         }
+        setName("Red Toadstool");
     }
 
     public void onPlace(Player p, Game g) {
@@ -21,11 +22,10 @@ public class RedToadstool extends Token {
                 cnt++;
             }
         }
-        Token temp = tokens.getLast();
         if (cnt == 1 || cnt == 2) {
-            p.getCauldron().placeToken(new RedToadstool(temp.getNumSpaces() + 1, temp.getVersion()));
+            p.moveLastToken(1);
         } else if (cnt >= 3) {
-            p.getCauldron().placeToken(new RedToadstool(temp.getNumSpaces() + 2, temp.getVersion()));
+            p.moveLastToken(2);
         }
     }
 }

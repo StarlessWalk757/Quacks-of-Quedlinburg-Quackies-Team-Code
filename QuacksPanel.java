@@ -13,14 +13,31 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
     private final int BREWING = 0, BUYING = 1, GAME_OVER = 2;
     private final int LOG_LINES = 4;
 
-    private final int POT_RADIUS = 112;
-    private final int[] POT_X = { 170, 170, 1110, 1110 };
-    private final int[] POT_Y = { 455, 160, 160, 455 };
+    private final int BOARD_WIDTH = 330;
+    private final int[] SEAT_X = { 15, 15, 935, 935 };
+    private final int[] SEAT_Y = { 300, 12, 12, 300 };
     private final String[] POT_COLOR_NAME = { "yellow", "blue", "green", "red" };
     private final Color[] POT_COLOR = {
             new Color(232, 186, 40), new Color(60, 140, 200),
             new Color(80, 160, 90), new Color(200, 70, 60)
     };
+    private final int SCORE_IMAGE_WIDTH = 474;
+    private final int SCORE_IMAGE_HEIGHT = 341;
+    private final int[][] SCORE_SPOTS = {
+            { 27, 317 }, { 27, 317 }, { 25, 285 }, { 45, 260 }, { 25, 233 }, { 43, 208 }, { 25, 183 }, { 45, 158 },
+            { 25, 133 }, { 45, 107 },
+            { 23, 82 }, { 40, 57 }, { 27, 30 }, { 57, 28 }, { 88, 28 }, { 118, 27 }, { 148, 28 }, { 176, 28 },
+            { 205, 28 }, { 237, 28 },
+            { 268, 27 }, { 295, 27 }, { 325, 28 }, { 355, 28 }, { 385, 28 }, { 418, 27 }, { 448, 28 }, { 436, 55 },
+            { 454, 80 }, { 432, 107 },
+            { 451, 132 }, { 434, 157 }, { 453, 182 }, { 434, 207 }, { 453, 230 }, { 434, 261 }, { 453, 283 },
+            { 455, 317 }, { 417, 317 }, { 387, 317 },
+            { 358, 316 }, { 325, 317 }, { 293, 317 }, { 265, 317 }, { 235, 317 }, { 207, 316 }, { 175, 317 },
+            { 146, 317 }, { 115, 317 }, { 86, 317 },
+            { 58, 316 }
+    };
+
+    private static HashMap<String, BufferedImage> images = new HashMap<String, BufferedImage>();
 
     private QuacksFrame frame;
     private Game game;
@@ -29,20 +46,31 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
     private Timer aiTimer;
     private Token lastDrawn;
     private Queue<String> log;
-    private HashMap<String, BufferedImage> images;
+    private ArrayList<CauldronView> cauldrons;
 
-    private Rectangle bannerSpot, fortuneSpot, boardSpot, logSpot;
+    private boolean shopOpen;
+    private ArrayList<Token> shopItems;
+    private ArrayList<Rectangle> shopButtons;
+
+    private Rectangle bannerSpot, fortuneSpot, boardSpot, logSpot, shopSpot;
     private Rectangle drawButton, stopButton, flaskButton;
     private Rectangle booksButton, dropletButton, refillButton, doneButton;
-    private Rectangle newGameButton;
+    private Rectangle newGameButton, closeShopButton;
 
     public QuacksPanel(QuacksFrame frame, Game game) {
         this.frame = frame;
         this.game = game;
 
         log = new LinkedList<String>();
-        images = new HashMap<String, BufferedImage>();
         nextAIMove = new long[game.getPlayers().size()];
+        shopItems = new ArrayList<Token>();
+        shopButtons = new ArrayList<Rectangle>();
+
+        cauldrons = new ArrayList<CauldronView>();
+        ArrayList<Player> players = game.getPlayers();
+        for (int i = 0; i < players.size() && i < 4; i++) {
+            cauldrons.add(new CauldronView(players.get(i), "cauldron_" + POT_COLOR_NAME[i] + ".png"));
+        }
 
         layoutCauldrons();
 
@@ -56,6 +84,7 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         addEvents();
         phase = BREWING;
         lastDrawn = null;
+        shopOpen = false;
 
         long now = System.currentTimeMillis();
         ArrayList<Player> players = game.getPlayers();
@@ -116,6 +145,7 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         }
 
         p.placeToken(chip);
+        chip.onPlace(p, game);
         p.updateExploded();
 
         if (aiUsesFlask && p.useFlask()) {
@@ -135,13 +165,18 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
 
     public void useFlask() {
         Player you = user();
-        if (lastDrawn instanceof WhiteCherryBomb && you.isHasFlask()) {
+        if (canUseFlask()) {
             if (you.useFlask()) {
                 you.updateExploded();
                 addLog("You put " + Game.chipName(lastDrawn) + " back with the flask");
                 lastDrawn = null;
             }
         }
+    }
+
+    private boolean canUseFlask() {
+        return lastDrawn instanceof WhiteCherryBomb && user().isHasFlask()
+                && user().getPlacedTokens().contains(lastDrawn);
     }
 
     public void aiBrewStep(AIPlayer ai) {
@@ -180,7 +215,7 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         Player you = user();
 
         if (phase == BREWING && !isFinished(you)) {
-            if (drawButton.contains(x, y)) {
+            if (drawButton.contains(x, y) && !you.hasExploded()) {
                 drawFor(you);
             } else if (stopButton.contains(x, y)) {
                 you.stopDrawing();
@@ -189,9 +224,20 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
                 useFlask();
             }
             checkBrewingDone();
+        } else if (phase == BUYING && shopOpen) {
+            if (closeShopButton.contains(x, y)) {
+                shopOpen = false;
+            } else {
+                for (int i = 0; i < shopButtons.size(); i++) {
+                    if (shopButtons.get(i).contains(x, y)) {
+                        buyChip(shopItems.get(i));
+                    }
+                }
+            }
         } else if (phase == BUYING) {
             if (booksButton.contains(x, y)) {
-                frame.showBooks(true);
+                shopItems = game.getShop().getAvailable(game.getRound());
+                shopOpen = true;
             } else if (dropletButton.contains(x, y)) {
                 if (you.getNumRubies() >= 2) {
                     you.spendRubies(2);
@@ -219,6 +265,20 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         repaint();
     }
 
+    private void buyChip(Token chip) {
+        Player you = user();
+        if (you.getBoughtThisRound().size() >= 2) {
+            addLog("You can only buy 2 chips each round");
+        } else if (you.getMoney() < chip.getCost()) {
+            addLog("Not enough coins for " + Game.chipName(chip));
+        } else if (game.getShop().buy(you, chip)) {
+            addLog("You bought " + Game.chipName(chip) + " for " + chip.getCost() + " coins");
+            shopItems = game.getShop().getAvailable(game.getRound());
+        } else {
+            addLog("You already bought a " + Game.chipName(chip).split(" ")[0] + " chip this round");
+        }
+    }
+
     public void mousePressed(MouseEvent e) {
     }
 
@@ -236,7 +296,16 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
     }
 
     public boolean isFinished(Player p) {
-        return p.hasExploded() || p.isStopped();
+        if (p.isStopped()) {
+            return true;
+        }
+        if (p.getPotPosition() >= 53 && !p.hasExploded()) {
+            return true;
+        }
+        if (p.hasExploded()) {
+            return !(p == user() && canUseFlask());
+        }
+        return false;
     }
 
     public int randomDelay() {
@@ -259,9 +328,16 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
 
     public void layoutCauldrons() {
         bannerSpot = new Rectangle(470, 8, 340, 64);
-        fortuneSpot = new Rectangle(400, 175, 120, 180);
-        boardSpot = new Rectangle(540, 110, 340, 300);
-        logSpot = new Rectangle(400, 425, 480, 120);
+        fortuneSpot = new Rectangle(400, 105, 125, 182);
+        boardSpot = new Rectangle(540, 85, 340, 245);
+        logSpot = new Rectangle(400, 345, 480, 120);
+        shopSpot = new Rectangle(360, 90, 560, 380);
+
+        for (int i = 0; i < cauldrons.size(); i++) {
+            CauldronView view = cauldrons.get(i);
+            int h = (int) (BOARD_WIDTH * view.getAspect());
+            view.setBounds(SEAT_X[i], SEAT_Y[i], BOARD_WIDTH, h);
+        }
 
         drawButton = new Rectangle(400, 600, 150, 44);
         stopButton = new Rectangle(565, 600, 150, 44);
@@ -273,23 +349,86 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         doneButton = new Rectangle(820, 600, 160, 44);
 
         newGameButton = new Rectangle(565, 600, 150, 44);
+        closeShopButton = new Rectangle(shopSpot.x + shopSpot.width - 110, shopSpot.y + shopSpot.height - 50, 95, 36);
+    }
+
+    public static BufferedImage loadImage(String name, boolean clearWhite) {
+        String key = name + clearWhite;
+        if (images.containsKey(key)) {
+            return images.get(key);
+        }
+        BufferedImage img = null;
+        String[] folders = { "/images/", "/images/Quacks Imgs/" };
+        for (int i = 0; i < folders.length && img == null; i++) {
+            try {
+                java.net.URL url = QuacksPanel.class.getResource(folders[i] + name);
+                if (url != null) {
+                    img = ImageIO.read(url);
+                }
+            } catch (Exception e) {
+                img = null;
+            }
+        }
+        if (img != null && clearWhite && !img.getColorModel().hasAlpha()) {
+            img = clearBackground(img);
+        }
+        images.put(key, img);
+        return img;
+    }
+
+    private static BufferedImage clearBackground(BufferedImage src) {
+        int w = src.getWidth();
+        int h = src.getHeight();
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics g = out.getGraphics();
+        g.drawImage(src, 0, 0, null);
+        g.dispose();
+
+        boolean[] seen = new boolean[w * h];
+        int[] stack = new int[w * h];
+        int top = 0;
+        for (int x = 0; x < w; x++) {
+            stack[top++] = x;
+            stack[top++] = (h - 1) * w + x;
+        }
+        for (int y = 0; y < h; y++) {
+            stack[top++] = y * w;
+            stack[top++] = y * w + w - 1;
+        }
+        while (top > 0) {
+            int p = stack[--top];
+            if (seen[p]) {
+                continue;
+            }
+            seen[p] = true;
+            int px = p % w;
+            int py = p / w;
+            int rgb = out.getRGB(px, py);
+            int r = (rgb >> 16) & 255;
+            int gr = (rgb >> 8) & 255;
+            int b = rgb & 255;
+            if (r < 225 || gr < 225 || b < 225) {
+                continue;
+            }
+            out.setRGB(px, py, 0);
+            if (px > 0 && !seen[p - 1]) {
+                stack[top++] = p - 1;
+            }
+            if (px < w - 1 && !seen[p + 1]) {
+                stack[top++] = p + 1;
+            }
+            if (py > 0 && !seen[p - w]) {
+                stack[top++] = p - w;
+            }
+            if (py < h - 1 && !seen[p + w]) {
+                stack[top++] = p + w;
+            }
+        }
+        return out;
     }
 
     private BufferedImage image(String name) {
-        if (images.containsKey(name)) {
-            return images.get(name);
-        }
-        BufferedImage img = null;
-        try {
-            java.net.URL url = getClass().getResource("/images/" + name);
-            if (url != null) {
-                img = ImageIO.read(url);
-            }
-        } catch (Exception e) {
-            img = null;
-        }
-        images.put(name, img);
-        return img;
+        return loadImage(name, !name.equals("table.png"));
     }
 
     public void paint(Graphics g) {
@@ -297,12 +436,13 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         Graphics2D g2 = (Graphics2D) g;
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 
         drawTable(g);
         drawBanner(g);
 
         ArrayList<Player> players = game.getPlayers();
-        for (int i = 0; i < players.size() && i < 4; i++) {
+        for (int i = 0; i < players.size() && i < cauldrons.size(); i++) {
             drawCauldron(g, players.get(i), i);
         }
 
@@ -311,6 +451,9 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         drawLog(g);
         drawControls(g);
 
+        if (phase == BUYING && shopOpen) {
+            drawShop(g);
+        }
         if (phase == GAME_OVER) {
             drawFinalScores(g);
         }
@@ -356,50 +499,28 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
     }
 
     private void drawCauldron(Graphics g, Player p, int seat) {
-        int cx = POT_X[seat];
-        int cy = POT_Y[seat];
-        int r = POT_RADIUS;
+        CauldronView view = cauldrons.get(seat);
+        view.draw(g);
 
-        BufferedImage pot = image("cauldron_" + POT_COLOR_NAME[seat] + ".png");
-        if (pot != null) {
-            g.drawImage(pot, cx - r - 10, cy - r - 10, 2 * r + 20, 2 * r + 20, this);
-        } else {
-            g.setColor(POT_COLOR[seat]);
-            g.fillOval(cx - r - 10, cy - r - 10, 2 * r + 20, 2 * r + 20);
-            g.setColor(new Color(200, 225, 205));
-            g.fillOval(cx - r, cy - r, 2 * r, 2 * r);
-            g.setColor(new Color(160, 190, 170));
-            for (int i = 0; i < 54; i++) {
-                Point s = cauldronSpot(cx, cy, i);
-                g.drawOval(s.x - 9, s.y - 9, 18, 18);
-            }
-        }
-
-        Point drop = cauldronSpot(cx, cy, p.getDropletLocation());
+        Point drop = view.spaceCenter(p.getDropletLocation());
         g.setColor(new Color(40, 110, 220));
-        g.fillOval(drop.x - 5, drop.y - 5, 10, 10);
+        g.fillOval(drop.x - 4, drop.y - 4, 8, 8);
+        g.setColor(Color.WHITE);
+        g.drawOval(drop.x - 4, drop.y - 4, 8, 8);
         if (p.getRatTails() > 0) {
-            Point rat = cauldronSpot(cx, cy, Math.min(p.getDropletLocation() + p.getRatTails(), 53));
+            Point rat = view.spaceCenter(Math.min(p.getDropletLocation() + p.getRatTails(), 53));
             g.setColor(new Color(90, 60, 40));
-            g.drawOval(rat.x - 11, rat.y - 11, 22, 22);
-        }
-
-        ArrayList<CauldronTile> spaces = p.getCauldron().pot;
-        for (int i = 0; i < spaces.size(); i++) {
-            Token t = spaces.get(i).getToken();
-            if (t != null) {
-                Point s = cauldronSpot(cx, cy, i);
-                drawChip(g, t, s.x, s.y, 20);
-            }
+            g.drawOval(rat.x - 10, rat.y - 10, 20, 20);
         }
 
         if (p.hasExploded()) {
+            Point c = view.spaceCenter(0);
             g.setColor(new Color(200, 30, 30, 160));
             Graphics2D g2 = (Graphics2D) g;
             Stroke old = g2.getStroke();
             g2.setStroke(new BasicStroke(8));
-            g.drawLine(cx - 60, cy - 60, cx + 60, cy + 60);
-            g.drawLine(cx - 60, cy + 60, cx + 60, cy - 60);
+            g.drawLine(c.x - 60, c.y - 60, c.x + 60, c.y + 60);
+            g.drawLine(c.x - 60, c.y + 60, c.x + 60, c.y - 60);
             g2.setStroke(old);
         }
 
@@ -408,66 +529,57 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
     }
 
     public void drawMaterials(Graphics g, Player p, int seat) {
-        boolean leftSide = POT_X[seat] < 640;
-        int x = leftSide ? POT_X[seat] + POT_RADIUS + 22 : POT_X[seat] - POT_RADIUS - 22 - 70;
-        int y = POT_Y[seat] - 60;
+        boolean leftSide = SEAT_X[seat] < 640;
+        int x = leftSide ? SEAT_X[seat] + BOARD_WIDTH + 6 : SEAT_X[seat] - 52;
+        int y = SEAT_Y[seat] + 40;
 
         BufferedImage ruby = image("ruby.png");
         if (ruby != null) {
-            g.drawImage(ruby, x, y, 26, 26, this);
+            g.drawImage(ruby, x, y, 24, 24, this);
         } else {
             g.setColor(new Color(200, 30, 60));
-            int[] xs = { x + 13, x + 26, x + 13, x };
-            int[] ys = { y, y + 13, y + 26, y + 13 };
+            int[] xs = { x + 12, x + 24, x + 12, x };
+            int[] ys = { y, y + 12, y + 24, y + 12 };
             g.fillPolygon(xs, ys, 4);
         }
         g.setColor(Color.WHITE);
-        g.setFont(new Font("SansSerif", Font.BOLD, 16));
-        g.drawString("x " + p.getNumRubies(), x + 32, y + 19);
+        g.setFont(new Font("SansSerif", Font.BOLD, 14));
+        g.drawString("x" + p.getNumRubies(), x + 26, y + 17);
 
-        int fy = y + 44;
-        BufferedImage flask = image(p.isHasFlask() ? "flask_full.png" : "flask_empty.png");
+        int fy = y + 34;
+        String flaskName = p.isHasFlask() ? POT_COLOR_NAME[seat] + "_flask_full.png" : "flask_empty.png";
+        BufferedImage flask = image(flaskName);
         if (flask != null) {
-            g.drawImage(flask, x, fy, 34, 50, this);
+            int fh = 44;
+            int fw = flask.getWidth() * fh / flask.getHeight();
+            g.drawImage(flask, x, fy, fw, fh, this);
         } else {
             g.setColor(new Color(220, 230, 240));
-            g.drawRect(x + 12, fy, 10, 14);
-            g.drawOval(x, fy + 12, 34, 36);
+            g.drawRect(x + 10, fy, 10, 12);
+            g.drawOval(x, fy + 10, 30, 32);
             if (p.isHasFlask()) {
                 g.setColor(new Color(150, 220, 120));
-                g.fillOval(x + 3, fy + 18, 28, 28);
+                g.fillOval(x + 3, fy + 15, 24, 24);
             }
         }
-        g.setColor(Color.WHITE);
-        g.setFont(new Font("SansSerif", Font.PLAIN, 12));
-        g.drawString(p.isHasFlask() ? "full" : "empty", x + 38, fy + 34);
 
         if (phase == BUYING) {
             g.setFont(new Font("SansSerif", Font.BOLD, 13));
             g.setColor(new Color(250, 210, 90));
-            g.drawString(p.getMoney() + " coins", x, fy + 72);
+            g.drawString(p.getMoney() + "c", x, fy + 64);
         }
     }
 
     private void drawStatus(Graphics g, Player p, int seat) {
-        int cx = POT_X[seat];
-        int y = POT_Y[seat] + POT_RADIUS + 28;
-
-        String status = "brewing";
-        if (p.hasExploded()) {
-            status = "EXPLODED";
-        } else if (p.isStopped()) {
-            status = "stopped";
-        }
-
-        g.setFont(new Font("SansSerif", Font.BOLD, 15));
-        g.setColor(POT_COLOR[seat]);
-        centerText(g, p.getPlayerName() + "  -  " + status, cx, y);
-
+        CauldronView view = cauldrons.get(seat);
+        int h = (int) (BOARD_WIDTH * view.getAspect());
+        int y = SEAT_Y[seat] + h + 34;
         g.setFont(new Font("SansSerif", Font.PLAIN, 13));
         g.setColor(Color.WHITE);
-        centerText(g, p.getNumVictoryPts() + " points   white " + whiteTotal(p) + " / " + p.getMaxCherryBombNum()
-                + "   bag " + p.getBag().size(), cx, y + 18);
+        centerText(g,
+                p.getNumVictoryPts() + " points   white " + p.getWhiteChipTotal() + " / " + p.getMaxCherryBombNum()
+                        + "   bag " + p.getBag().size(),
+                SEAT_X[seat] + BOARD_WIDTH / 2, y);
     }
 
     public void drawScoringBoard(Graphics g) {
@@ -480,36 +592,18 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
             g.fillRoundRect(r.x, r.y, r.width, r.height, 12, 12);
             g.setColor(new Color(150, 120, 80));
             g.drawRoundRect(r.x, r.y, r.width, r.height, 12, 12);
-
             g.setColor(new Color(190, 170, 130));
-            for (int i = 0; i < 50; i++) {
+            for (int i = 1; i <= 50; i++) {
                 Point s = scoreSpot(i);
                 g.drawRect(s.x - 8, s.y - 8, 16, 16);
             }
         }
 
-        g.setFont(new Font("Serif", Font.BOLD, 14));
-        g.setColor(new Color(90, 60, 40));
-        centerText(g, "Rounds", r.x + r.width / 2, r.y + 120);
-        for (int i = 1; i <= 9; i++) {
-            int x = r.x + 50 + (i - 1) * 30;
-            int y = r.y + 135;
-            if (i == game.getRound()) {
-                g.setColor(new Color(230, 110, 30));
-                g.fillOval(x, y, 24, 24);
-            } else {
-                g.setColor(new Color(150, 120, 80));
-                g.drawOval(x, y, 24, 24);
-            }
-            g.setColor(i == game.getRound() ? Color.WHITE : new Color(90, 60, 40));
-            centerText(g, "" + i, x + 12, y + 17);
-        }
-
         ArrayList<Player> players = game.getPlayers();
         for (int i = 0; i < players.size() && i < 4; i++) {
-            Point s = scoreSpot(players.get(i).getNumVictoryPts() % 50);
-            int dx = (i % 2) * 7 - 3;
-            int dy = (i / 2) * 7 - 3;
+            Point s = scoreSpot(players.get(i).getNumVictoryPts());
+            int dx = (i % 2) * 8 - 4;
+            int dy = (i / 2) * 8 - 4;
             g.setColor(POT_COLOR[i]);
             g.fillOval(s.x + dx - 6, s.y + dy - 6, 12, 12);
             g.setColor(Color.BLACK);
@@ -550,7 +644,7 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
 
     private void drawLog(Graphics g) {
         Rectangle r = logSpot;
-        g.setColor(new Color(0, 0, 0, 90));
+        g.setColor(new Color(0, 0, 0, 120));
         g.fillRoundRect(r.x, r.y, r.width, r.height, 12, 12);
         g.setColor(Color.WHITE);
         g.setFont(new Font("SansSerif", Font.PLAIN, 13));
@@ -563,11 +657,19 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
 
     public void drawControls(Graphics g) {
         if (phase == BREWING) {
-            if (!isFinished(user())) {
-                drawButton(g, drawButton, "Draw Chip");
-                drawButton(g, stopButton, "Stop");
-                boolean canFlask = lastDrawn instanceof WhiteCherryBomb && user().isHasFlask();
-                drawButton(g, flaskButton, "Use Flask", canFlask);
+            Player you = user();
+            if (!isFinished(you)) {
+                if (you.hasExploded()) {
+                    drawButton(g, stopButton, "Accept");
+                    drawButton(g, flaskButton, "Use Flask");
+                    g.setColor(new Color(255, 120, 100));
+                    g.setFont(new Font("SansSerif", Font.BOLD, 15));
+                    centerText(g, "Your pot exploded! Use your flask to put the white chip back?", 640, 585);
+                } else {
+                    drawButton(g, drawButton, "Draw Chip");
+                    drawButton(g, stopButton, "Stop");
+                    drawButton(g, flaskButton, "Use Flask", canUseFlask());
+                }
             } else {
                 g.setColor(Color.WHITE);
                 g.setFont(new Font("SansSerif", Font.ITALIC, 15));
@@ -583,8 +685,48 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         }
     }
 
+    private void drawShop(Graphics g) {
+        Rectangle r = shopSpot;
+        g.setColor(new Color(236, 222, 190));
+        g.fillRoundRect(r.x, r.y, r.width, r.height, 16, 16);
+        g.setColor(new Color(110, 70, 40));
+        g.drawRoundRect(r.x, r.y, r.width, r.height, 16, 16);
+
+        Player you = user();
+        g.setColor(new Color(60, 40, 25));
+        g.setFont(new Font("Serif", Font.BOLD, 22));
+        centerText(g, "Ingredient Books", r.x + r.width / 2, r.y + 32);
+        g.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        centerText(g, "Coins: " + you.getMoney() + "   Bought this round: " + you.getBoughtThisRound().size()
+                + " of 2 (different colors)", r.x + r.width / 2, r.y + 56);
+
+        shopButtons = new ArrayList<Rectangle>();
+        int cols = 3;
+        int bw = 170;
+        int bh = 44;
+        for (int i = 0; i < shopItems.size(); i++) {
+            Token t = shopItems.get(i);
+            int bx = r.x + 20 + (i % cols) * (bw + 10);
+            int by = r.y + 72 + (i / cols) * (bh + 8);
+            Rectangle b = new Rectangle(bx, by, bw, bh);
+            shopButtons.add(b);
+            boolean affordable = t.getCost() <= you.getMoney() && you.getBoughtThisRound().size() < 2;
+            g.setColor(affordable ? Color.WHITE : new Color(205, 195, 175));
+            g.fillRoundRect(b.x, b.y, b.width, b.height, 10, 10);
+            g.setColor(new Color(110, 70, 40));
+            g.drawRoundRect(b.x, b.y, b.width, b.height, 10, 10);
+            CauldronView.drawChip(g, t, b.x + 22, b.y + b.height / 2, 28);
+            g.setColor(affordable ? new Color(60, 40, 25) : new Color(120, 110, 95));
+            g.setFont(new Font("SansSerif", Font.BOLD, 14));
+            g.drawString(Game.chipName(t), b.x + 44, b.y + 20);
+            g.setFont(new Font("SansSerif", Font.PLAIN, 13));
+            g.drawString(t.getCost() + " coins", b.x + 44, b.y + 37);
+        }
+        drawButton(g, closeShopButton, "Close");
+    }
+
     private void drawFinalScores(Graphics g) {
-        Rectangle r = new Rectangle(400, 110, 480, 300);
+        Rectangle r = new Rectangle(400, 90, 480, 300);
         g.setColor(new Color(236, 222, 190));
         g.fillRoundRect(r.x, r.y, r.width, r.height, 16, 16);
         g.setColor(new Color(150, 120, 80));
@@ -634,86 +776,23 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         centerText(g, label, r.x + r.width / 2, r.y + r.height / 2 + 5);
     }
 
-    private Point cauldronSpot(int cx, int cy, int i) {
-        double a = 3.4;
-        double start = 4.0;
-        double first = a * start * start / 2;
-        double step = 27.0;
-        double length = first + i * step;
-        double angle = Math.sqrt(2 * length / a);
-        double radius = a * angle;
-        int x = cx + (int) Math.round(radius * Math.cos(angle));
-        int y = cy + (int) Math.round(radius * Math.sin(angle));
-        return new Point(x, y);
-    }
-
-    private Point scoreSpot(int s) {
+    private Point scoreSpot(int score) {
+        int s = score;
+        if (s > 50) {
+            s = (s - 1) % 50 + 1;
+        }
+        if (s < 0) {
+            s = 0;
+        }
         Rectangle r = boardSpot;
-        int left = r.x + 14, right = r.x + r.width - 14;
-        int top = r.y + 14, bottom = r.y + r.height - 14;
-        int across = 15, down = 10;
-        if (s < across) {
-            return new Point(left + s * (right - left) / across, top);
-        }
-        s -= across;
-        if (s < down) {
-            return new Point(right, top + s * (bottom - top) / down);
-        }
-        s -= down;
-        if (s < across) {
-            return new Point(right - s * (right - left) / across, bottom);
-        }
-        s -= across;
-        return new Point(left, bottom - s * (bottom - top) / down);
-    }
-
-    private void drawChip(Graphics g, Token t, int x, int y, int size) {
-        g.setColor(chipColor(t));
-        g.fillOval(x - size / 2, y - size / 2, size, size);
-        g.setColor(Color.BLACK);
-        g.drawOval(x - size / 2, y - size / 2, size, size);
-        boolean dark = t instanceof BlackMoth || t instanceof PurpleGhost || t instanceof BlueSkulls
-                || t instanceof RedToadstool;
-        g.setColor(dark ? Color.WHITE : Color.BLACK);
-        g.setFont(new Font("SansSerif", Font.BOLD, 11));
-        centerText(g, "" + t.getNumSpaces(), x, y + 4);
+        int x = r.x + SCORE_SPOTS[s][0] * r.width / SCORE_IMAGE_WIDTH;
+        int y = r.y + SCORE_SPOTS[s][1] * r.height / SCORE_IMAGE_HEIGHT;
+        return new Point(x, y);
     }
 
     private void centerText(Graphics g, String text, int centerX, int baselineY) {
         FontMetrics fm = g.getFontMetrics();
         g.drawString(text, centerX - fm.stringWidth(text) / 2, baselineY);
-    }
-
-    private int whiteTotal(Player p) {
-        int total = 0;
-        ArrayList<Token> placed = p.getPlacedTokens();
-        for (int i = 0; i < placed.size(); i++) {
-            if (placed.get(i) instanceof WhiteCherryBomb) {
-                total += placed.get(i).getNumSpaces();
-            }
-        }
-        return total;
-    }
-
-    private Color chipColor(Token t) {
-        if (t instanceof WhiteCherryBomb) {
-            return Color.WHITE;
-        } else if (t instanceof OrangePumpkin) {
-            return new Color(240, 140, 30);
-        } else if (t instanceof RedToadstool) {
-            return new Color(200, 40, 40);
-        } else if (t instanceof BlueSkulls) {
-            return new Color(40, 90, 200);
-        } else if (t instanceof YellowMandrake) {
-            return new Color(240, 210, 40);
-        } else if (t instanceof GreenSpider) {
-            return new Color(60, 170, 60);
-        } else if (t instanceof PurpleGhost) {
-            return new Color(130, 60, 170);
-        } else if (t instanceof BlackMoth) {
-            return Color.BLACK;
-        }
-        return Color.LIGHT_GRAY;
     }
 
     private ArrayList<String> wrap(String text, int width) {

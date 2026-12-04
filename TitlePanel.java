@@ -126,7 +126,7 @@ public class TitlePanel extends JPanel implements MouseListener {
         }
 
         else if (playButton.contains(e.getPoint())) {
-            frame.showSetup();
+            frame.showGame();
         }
 
         else if (helpButton.contains(e.getPoint()) && rules != null) {

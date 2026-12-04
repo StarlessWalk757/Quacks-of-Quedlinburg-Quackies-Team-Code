@@ -41,15 +41,13 @@ public class FortuneDeck {
         Collections.shuffle(deck);
     }
 
-    public FortuneCard drawCard() {
-        Collections.shuffle(deck);
-        FortuneCard x = deck.remove(0);
-        return x;
-    }
-}
+        public FortuneCard drawCard() {
         if (deck.size() == 0) {
             return null;
         }
+        Collections.shuffle(deck);
         return deck.remove(0);
     }
 }
+
+

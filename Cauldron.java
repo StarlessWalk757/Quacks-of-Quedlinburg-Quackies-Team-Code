@@ -16,7 +16,7 @@ public class Cauldron {
 
     public void updateLastSpace() {
         CauldronTile curr = new CauldronTile(-1, -1, false, null);
-        for (int i = pot.size() - 1; i > 0; i++) {
+        for (int i = pot.size() - 1; i > 0; i--) {
             if (pot.get(i).getToken() != null) {
                 curr = pot.get(i);
                 break;

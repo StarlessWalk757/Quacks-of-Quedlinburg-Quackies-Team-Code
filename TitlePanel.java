@@ -28,10 +28,10 @@ public class TitlePanel extends JPanel implements MouseListener {
             backgroundImage = ImageIO.read(getClass().getResource("/images/background.png"));
 
             rules = new Image[] {
-                    ImageIO.read(getClass().getResource("/images/rules1.png")),
-                    ImageIO.read(getClass().getResource("/images/rules2.png")),
-                    ImageIO.read(getClass().getResource("/images/rules3.png")),
-                    ImageIO.read(getClass().getResource("/images/rules4.png"))
+                    ImageIO.read(getClass().getResource("/images/2.png")),
+                    ImageIO.read(getClass().getResource("/images/3.png")),
+                    ImageIO.read(getClass().getResource("/images/4.png")),
+                    ImageIO.read(getClass().getResource("/images/5.png"))
             };
         } catch (Exception e) {
             e.printStackTrace();

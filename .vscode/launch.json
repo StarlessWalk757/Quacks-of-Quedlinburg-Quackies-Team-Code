@@ -6,6 +6,13 @@
     "configurations": [
         {
             "type": "java",
+            "name": "QuacksRunner",
+            "request": "launch",
+            "mainClass": "QuacksRunner",
+            "projectName": "Quacks-of-Quedlinburg-Quackies-Team-Code_e2cc0c6d"
+        },
+        {
+            "type": "java",
             "name": "Current File",
             "request": "launch",
             "mainClass": "${file}"

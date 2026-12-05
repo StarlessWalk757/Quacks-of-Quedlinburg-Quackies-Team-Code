@@ -23,6 +23,11 @@ public class BlueSkulls extends Token {
             }
         }
 
+        if (g != null && !(p instanceof AIPlayer)) {
+            p.getPendingDraw().addAll(drawn);
+            return;
+        }
+
         Token chosen = null;
         for (int i = 0; i < drawn.size(); i++) {
             Token t = drawn.get(i);

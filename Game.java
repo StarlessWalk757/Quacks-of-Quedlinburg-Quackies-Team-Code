@@ -284,6 +284,7 @@ public class Game {
             most = Math.max(most, players.get(i).getNumVictoryPts());
         }
         return most;
+
     }
 
     private int fewestPoints() {

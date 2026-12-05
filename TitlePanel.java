@@ -3,13 +3,21 @@ import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.event.MouseListener;
 import java.awt.event.MouseEvent;
-import java.io.IOException;
+import java.util.ArrayList;
 
 public class TitlePanel extends JPanel implements MouseListener {
+    private final Rectangle PLAY_SPOT = new Rectangle(785, 722, 350, 178);
+    private final Rectangle HELP_SPOT = new Rectangle(1688, 868, 164, 164);
+    private final Rectangle EXIT_SPOT = new Rectangle(40, 45, 135, 110);
+    private final Rectangle BACK_SPOT = new Rectangle(1575, 5, 145, 110);
+    private final Rectangle NEXT_SPOT = new Rectangle(1740, 5, 145, 110);
+    private final int FIRST_RULES_PAGE = 2;
+    private final int LAST_RULES_PAGE = 26;
+
     private QuacksFrame frame;
     private Image backgroundImage;
 
-    private Image[] rules;
+    private ArrayList<Image> rules;
     private int rulesPage = 0;
 
     private Rectangle playButton;
@@ -24,17 +32,14 @@ public class TitlePanel extends JPanel implements MouseListener {
     public TitlePanel(QuacksFrame frame) {
         this.frame = frame;
 
-        try {
-            backgroundImage = ImageIO.read(getClass().getResource("/images/background.png"));
+        backgroundImage = loadImage("/images/background.png");
 
-            rules = new Image[] {
-                    ImageIO.read(getClass().getResource("/images/2.png")),
-                    ImageIO.read(getClass().getResource("/images/3.png")),
-                    ImageIO.read(getClass().getResource("/images/4.png")),
-                    ImageIO.read(getClass().getResource("/images/5.png"))
-            };
-        } catch (Exception e) {
-            e.printStackTrace();
+        rules = new ArrayList<Image>();
+        for (int i = FIRST_RULES_PAGE; i <= LAST_RULES_PAGE; i++) {
+            Image page = loadImage("/images/" + i + ".png");
+            if (page != null) {
+                rules.add(page);
+            }
         }
 
         playButton = new Rectangle();
@@ -47,10 +52,38 @@ public class TitlePanel extends JPanel implements MouseListener {
         addMouseListener(this);
     }
 
+    private Image loadImage(String path) {
+        try {
+            java.net.URL url = getClass().getResource(path);
+            if (url != null) {
+                return ImageIO.read(url);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
     public void paintComponent(Graphics g) {
         super.paintComponent(g);
+        ((Graphics2D) g).setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 
-        Image currentImage = showingHelp ? rules[rulesPage] : backgroundImage;
+        g.setColor(Color.BLACK);
+        g.fillRect(0, 0, getWidth(), getHeight());
+
+        Image currentImage = showingHelp ? rules.get(rulesPage) : backgroundImage;
+
+        if (currentImage == null) {
+            g.setColor(Color.WHITE);
+            g.setFont(new Font("Serif", Font.BOLD, 40));
+            g.drawString("Quacks of Quedlinburg", getWidth() / 2 - 210, getHeight() / 3);
+            playButton.setBounds(getWidth() / 2 - 100, getHeight() / 2, 200, 70);
+            g.drawRect(playButton.x, playButton.y, playButton.width, playButton.height);
+            g.drawString("PLAY", playButton.x + 50, playButton.y + 50);
+            helpButton.setBounds(0, 0, 0, 0);
+            return;
+        }
 
         int imageWidth = currentImage.getWidth(null);
         int imageHeight = currentImage.getHeight(null);
@@ -68,75 +101,65 @@ public class TitlePanel extends JPanel implements MouseListener {
         g.drawImage(currentImage, x, y, width, height, this);
 
         if (showingHelp) {
-
-            exitButton.setBounds(
-                    x + (int) (25 * scale),
-                    y + (int) (34 * scale),
-                    (int) (60 * scale),
-                    (int) (50 * scale));
+            place(exitButton, EXIT_SPOT, x, y, scale);
 
             if (rulesPage > 0) {
-                backButton.setBounds(
-                        x + (int) (802 * scale),
-                        y + (int) (9 * scale),
-                        (int) (66 * scale),
-                        (int) (53 * scale));
+                place(backButton, BACK_SPOT, x, y, scale);
             } else {
                 backButton.setBounds(0, 0, 0, 0);
             }
 
-            if (rulesPage < rules.length - 1) {
-                nextButton.setBounds(
-                        x + (int) (884 * scale),
-                        y + (int) (9 * scale),
-                        (int) (70 * scale),
-                        (int) (53 * scale));
+            if (rulesPage < rules.size() - 1) {
+                place(nextButton, NEXT_SPOT, x, y, scale);
             } else {
                 nextButton.setBounds(0, 0, 0, 0);
             }
-        }
 
-        else {
-            playButton.setBounds(
-                    x + (int) (335 * scale),
-                    y + (int) (309 * scale),
-                    (int) (150 * scale),
-                    (int) (75 * scale));
+            g.setColor(new Color(110, 70, 40));
+            g.setFont(new Font("Serif", Font.BOLD, 16));
+            String pageText = "Page " + (rulesPage + 1) + " of " + rules.size();
+            g.drawString(pageText, x + width - g.getFontMetrics().stringWidth(pageText) - 20, y + height - 15);
+        } else {
+            place(playButton, PLAY_SPOT, x, y, scale);
 
-            helpButton.setBounds(
-                    x + (int) (700 * scale),
-                    y + (int) (355 * scale),
-                    (int) (110 * scale),
-                    (int) (77 * scale));
+            if (rules.size() > 0) {
+                place(helpButton, HELP_SPOT, x, y, scale);
+            } else {
+                helpButton.setBounds(0, 0, 0, 0);
+            }
         }
     }
 
-    public void mouseClicked(MouseEvent e) {
+    private void place(Rectangle button, Rectangle spot, int x, int y, double scale) {
+        button.setBounds(
+                x + (int) (spot.x * scale),
+                y + (int) (spot.y * scale),
+                (int) (spot.width * scale),
+                (int) (spot.height * scale));
+    }
+
+    public void mousePressed(MouseEvent e) {
+        Point p = e.getPoint();
 
         if (showingHelp) {
-            if (exitButton.contains(e.getPoint())) {
+            if (exitButton.contains(p)) {
                 showingHelp = false;
-            } else if (rulesPage > 0 && backButton.contains(e.getPoint())) {
+            } else if (rulesPage > 0 && backButton.contains(p)) {
                 rulesPage--;
-            } else if (rulesPage < rules.length - 1 && nextButton.contains(e.getPoint())) {
+            } else if (rulesPage < rules.size() - 1 && nextButton.contains(p)) {
                 rulesPage++;
             }
-
             repaint();
-        }
-
-        else if (playButton.contains(e.getPoint())) {
-            frame.showGame();
-        }
-
-        else if (helpButton.contains(e.getPoint()) && rules != null) {
+        } else if (playButton.contains(p)) {
+            frame.startGame(1);
+        } else if (helpButton.contains(p) && rules.size() > 0) {
             showingHelp = true;
             rulesPage = 0;
             repaint();
         }
     }
 
-    public void mousePressed(MouseEvent e) {
+    public void mouseClicked(MouseEvent e) {
     }
 
     public void mouseReleased(MouseEvent e) {

@@ -17,6 +17,7 @@ public class Player {
     Cauldron cauldron;
     private ArrayList<Token> tokenList;
     private int maxCherryBombNum;
+    private ArrayList<Token> pendingDraw = new ArrayList<Token>();
 
     public Player(String name, int ver) {
         playerName = name;
@@ -154,6 +155,11 @@ public class Player {
         exploded = false;
         stopped = false;
         potPosition = startPosition();
+        pendingDraw = new ArrayList<Token>();
+    }
+
+    public ArrayList<Token> getPendingDraw() {
+        return pendingDraw;
     }
 
     private int startPosition() {

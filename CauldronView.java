@@ -147,15 +147,28 @@ public class CauldronView {
     }
 
     private Image loadTokenImage(Token token) {
-        if (token == null || token.getName() == null) {
+        return tokenImage(token);
+    }
+
+    public static Image tokenImage(Token token) {
+        if (token == null) {
             return null;
         }
-        String name = token.getName().toLowerCase().replace(" ", "_");
-        Image img = QuacksPanel.loadImage(name + "_" + token.getNumSpaces() + ".png", true);
+        String name = Game.chipName(token).replace(" ", "_");
+        Image img = QuacksPanel.loadImage(name + ".png", true);
         if (img == null) {
-            img = QuacksPanel.loadImage(name + ".png", true);
+            img = QuacksPanel.loadImage(name.substring(0, name.indexOf('_')) + ".png", true);
         }
         return img;
+    }
+
+    public static void drawToken(Graphics g, Token t, int cx, int cy, int size) {
+        Image img = tokenImage(t);
+        if (img != null) {
+            g.drawImage(img, cx - size / 2, cy - size / 2, size, size, null);
+        } else {
+            drawChip(g, t, cx, cy, size);
+        }
     }
 
     public static void drawChip(Graphics g, Token t, int cx, int cy, int size) {

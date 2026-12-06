@@ -1165,8 +1165,8 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         g.setFont(new Font("SansSerif", Font.PLAIN, 13));
         g.setColor(CauldronView.statusTextColor(p));
         centerText(g,
-                p.getNumVictoryPts() + " points   white " + p.getWhiteChipTotal() + " / " + p.getMaxCherryBombNum()
-                        + "   bag " + p.getBag().size(),
+                "Score: " + p.getNumVictoryPts() + "  |  White: " + p.getWhiteChipTotal() + " (max "
+                        + p.getMaxCherryBombNum() + ")  |  Bag: " + p.getBag().size(),
                 SEAT_X[seat] + BOARD_WIDTH / 2, y);
     }
 

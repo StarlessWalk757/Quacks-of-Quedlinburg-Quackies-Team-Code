@@ -269,7 +269,7 @@ public class CauldronView {
         g.drawRoundRect(x - 5, y - 5, width + 10, height + 51, 20, 20);
         g2.setStroke(old);
 
-        String statusText = name + " | Rubies: " + rubies + " | " + status;
+        String statusText = name + "  |  " + status + "  |  Rubies: " + rubies;
         g.setColor(statusTextColor(player));
         g.setFont(new Font("Serif", Font.BOLD, Math.max(12, width / 25)));
         FontMetrics fm = g.getFontMetrics();

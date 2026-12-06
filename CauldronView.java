@@ -123,6 +123,7 @@ public class CauldronView {
     }
 
     public void draw(Graphics g) {
+        drawFrameBack(g);
         if (cauldronImg != null) {
             g.drawImage(cauldronImg, x, y, width, height, null);
         } else {
@@ -219,21 +220,41 @@ public class CauldronView {
         return Color.LIGHT_GRAY;
     }
 
+    public static Color statusColor(Player p) {
+        if (p != null && p.hasExploded()) {
+            return new Color(214, 104, 36);
+        } else if (p != null && p.isStopped()) {
+            return new Color(226, 182, 58);
+        }
+        return new Color(46, 139, 87);
+    }
+
+    public static Color statusTextColor(Player p) {
+        if (p != null && !p.hasExploded() && p.isStopped()) {
+            return new Color(60, 40, 20);
+        }
+        return Color.WHITE;
+    }
+
+    private void drawFrameBack(Graphics g) {
+        Color c = statusColor(player);
+        g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), 55));
+        g.fillRoundRect(x - 5, y - 5, width + 10, height + 51, 20, 20);
+    }
+
     private void drawStatus(Graphics g) {
         String name = "Player";
         int rubies = 0;
         String status = "Brewing";
-        Color box = new Color(46, 125, 50);
+        Color box = statusColor(player);
 
         if (player != null) {
             name = player.getPlayerName();
             rubies = player.getNumRubies();
             if (player.hasExploded()) {
                 status = "Exploded";
-                box = new Color(183, 28, 28);
             } else if (player.isStopped()) {
                 status = "Stopped";
-                box = new Color(97, 97, 97);
             }
         }
 
@@ -241,11 +262,15 @@ public class CauldronView {
         int boxHeight = 40;
         g.setColor(box);
         g.fillRoundRect(x, boxY, width, boxHeight, 14, 14);
-        g.setColor(new Color(255, 255, 255, 90));
-        g.drawRoundRect(x, boxY, width, boxHeight, 14, 14);
+
+        Graphics2D g2 = (Graphics2D) g;
+        Stroke old = g2.getStroke();
+        g2.setStroke(new BasicStroke(5));
+        g.drawRoundRect(x - 5, y - 5, width + 10, height + 51, 20, 20);
+        g2.setStroke(old);
 
         String statusText = name + " | Rubies: " + rubies + " | " + status;
-        g.setColor(Color.WHITE);
+        g.setColor(statusTextColor(player));
         g.setFont(new Font("Serif", Font.BOLD, Math.max(12, width / 25)));
         FontMetrics fm = g.getFontMetrics();
         g.drawString(statusText, x + (width - fm.stringWidth(statusText)) / 2, boxY + fm.getAscent() + 2);

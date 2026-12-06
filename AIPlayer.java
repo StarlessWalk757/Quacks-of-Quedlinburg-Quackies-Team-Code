@@ -46,22 +46,14 @@ public class AIPlayer extends Player {
     }
 
     public boolean wantsFlask(Token drawn) {
-
         if (drawn == null || !isHasFlask()) {
             return false;
         }
-
-        if (!drawn.getName().equalsIgnoreCase("White Cherry Bomb")) {
+        if (!(drawn instanceof WhiteCherryBomb)) {
             return false;
         }
-
         int possibleTotal = getWhiteChipTotal() + drawn.getNumSpaces();
-
-       if (possibleTotal > getMaxCherryBombNum()) {
-            return true;
-        }
-
-        return false;
+        return possibleTotal <= getMaxCherryBombNum() && possibleTotal >= getMaxCherryBombNum() - 1;
     }
 
     public ArrayList<Token> chooseChips(ArrayList<Token> shop) {

@@ -30,6 +30,9 @@ public class TitlePanel extends JPanel implements MouseListener, KeyListener {
     private Rectangle nextButton;
 
     private boolean showingHelp = false;
+    private boolean choosingPlayers = false;
+    private Rectangle[] countButtons = new Rectangle[4];
+    private Rectangle cancelButton = new Rectangle();
 
     public TitlePanel(QuacksFrame frame) {
         this.frame = frame;
@@ -77,6 +80,69 @@ public class TitlePanel extends JPanel implements MouseListener, KeyListener {
         super.paintComponent(g);
         ((Graphics2D) g).setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                 RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        ((Graphics2D) g).setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        ((Graphics2D) g).setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
+                RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        drawScreen(g);
+        if (choosingPlayers) {
+            drawPlayerPicker(g);
+        }
+    }
+
+    private void drawPlayerPicker(Graphics g) {
+        g.setColor(new Color(0, 0, 0, 160));
+        g.fillRect(0, 0, getWidth(), getHeight());
+
+        int w = Math.min(760, getWidth() - 40);
+        int h = Math.min(330, getHeight() - 40);
+        int x = (getWidth() - w) / 2;
+        int y = (getHeight() - h) / 2;
+        g.setColor(new Color(236, 222, 190));
+        g.fillRoundRect(x, y, w, h, 24, 24);
+        g.setColor(new Color(110, 70, 40));
+        ((Graphics2D) g).setStroke(new BasicStroke(3));
+        g.drawRoundRect(x, y, w, h, 24, 24);
+
+        g.setColor(new Color(60, 40, 25));
+        g.setFont(new Font("Serif", Font.BOLD, 34));
+        centerText(g, "How many human players?", x + w / 2, y + 60);
+        g.setFont(new Font("SansSerif", Font.PLAIN, 17));
+        centerText(g, "There are always 4 cauldrons. Robots take the seats nobody uses.", x + w / 2, y + 95);
+        centerText(g, "Humans take turns on this computer.", x + w / 2, y + 120);
+
+        int bw = (w - 100) / 4;
+        int bh = 110;
+        for (int i = 0; i < 4; i++) {
+            countButtons[i] = new Rectangle(x + 30 + i * (bw + 13), y + 145, bw, bh);
+            Rectangle b = countButtons[i];
+            g.setColor(Color.WHITE);
+            g.fillRoundRect(b.x, b.y, b.width, b.height, 18, 18);
+            g.setColor(new Color(110, 70, 40));
+            ((Graphics2D) g).setStroke(new BasicStroke(2));
+            g.drawRoundRect(b.x, b.y, b.width, b.height, 18, 18);
+            g.setColor(new Color(60, 40, 25));
+            g.setFont(new Font("Serif", Font.BOLD, 44));
+            centerText(g, "" + (i + 1), b.x + b.width / 2, b.y + 55);
+            g.setFont(new Font("SansSerif", Font.PLAIN, 15));
+            String robots = (3 - i) == 1 ? "1 robot" : (3 - i) + " robots";
+            centerText(g, (i == 0 ? "1 human" : (i + 1) + " humans") + ", " + robots, b.x + b.width / 2, b.y + 88);
+        }
+
+        cancelButton = new Rectangle(x + w / 2 - 60, y + h - 55, 120, 38);
+        g.setColor(new Color(205, 195, 175));
+        g.fillRoundRect(cancelButton.x, cancelButton.y, cancelButton.width, cancelButton.height, 14, 14);
+        g.setColor(new Color(60, 40, 25));
+        g.setFont(new Font("Serif", Font.BOLD, 17));
+        centerText(g, "Back", cancelButton.x + cancelButton.width / 2, cancelButton.y + 25);
+        ((Graphics2D) g).setStroke(new BasicStroke(1));
+    }
+
+    private void centerText(Graphics g, String text, int centerX, int baselineY) {
+        FontMetrics fm = g.getFontMetrics();
+        g.drawString(text, centerX - fm.stringWidth(text) / 2, baselineY);
+    }
+
+    private void drawScreen(Graphics g) {
 
         g.setColor(Color.BLACK);
         g.fillRect(0, 0, getWidth(), getHeight());
@@ -151,7 +217,18 @@ public class TitlePanel extends JPanel implements MouseListener, KeyListener {
         requestFocusInWindow();
         Point p = e.getPoint();
 
-        if (showingHelp) {
+        if (choosingPlayers) {
+            for (int i = 0; i < countButtons.length; i++) {
+                if (countButtons[i] != null && countButtons[i].contains(p)) {
+                    frame.startHumanGame(i + 1);
+                    return;
+                }
+            }
+            if (cancelButton.contains(p)) {
+                choosingPlayers = false;
+                repaint();
+            }
+        } else if (showingHelp) {
             if (exitButton.contains(p)) {
                 showingHelp = false;
             } else if (rulesPage > 0 && backButton.contains(p)) {
@@ -161,7 +238,8 @@ public class TitlePanel extends JPanel implements MouseListener, KeyListener {
             }
             repaint();
         } else if (playButton.contains(p)) {
-            frame.startGame(1);
+            choosingPlayers = true;
+            repaint();
         } else if (helpButton.contains(p) && rules.size() > 0) {
             showingHelp = true;
             rulesPage = 0;

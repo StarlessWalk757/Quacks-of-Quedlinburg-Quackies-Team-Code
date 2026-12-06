@@ -16,6 +16,10 @@ public class Game {
     private HashMap<Player, Integer> pendingGifts = new HashMap<Player, Integer>();
 
     public Game(ArrayList<String> playerNames, int version) {
+        this(playerNames, version, 1);
+    }
+
+    public Game(ArrayList<String> playerNames, int version, int numHumans) {
         this.version = version;
         players = new ArrayList<Player>();
         scoreboard = new Scoreboard();
@@ -28,7 +32,7 @@ public class Game {
 
         for (int i = 0; i < playerNames.size(); i++) {
             Player p;
-            if (i == 0) {
+            if (i < numHumans) {
                 p = new Player(playerNames.get(i), version);
             } else {
                 p = new AIPlayer(playerNames.get(i), version);

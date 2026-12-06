@@ -43,6 +43,22 @@ public class QuacksFrame extends JFrame {
         showGame();
     }
 
+    public void startHumanGame(int humans) {
+        ArrayList<String> names = new ArrayList<String>();
+        if (humans == 1) {
+            names.add("You");
+        } else {
+            for (int i = 1; i <= humans; i++) {
+                names.add("Player " + i);
+            }
+        }
+        for (int i = 1; names.size() < 4; i++) {
+            names.add("Robot " + i);
+        }
+        g = new Game(names, 1, humans);
+        showGame();
+    }
+
     public void switchTo(JPanel p) {
         getContentPane().removeAll();
         add(p);

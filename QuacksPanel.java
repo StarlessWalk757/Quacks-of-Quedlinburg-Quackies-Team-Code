@@ -8,14 +8,16 @@ import java.awt.geom.AffineTransform;
 import javax.imageio.ImageIO;
 
 public class QuacksPanel extends JPanel implements MouseListener, ActionListener {
-    private final int AI_MIN_DELAY = 1000;
-    private final int AI_MAX_DELAY = 3000;
+    private final int AI_MIN_DELAY = 4000;
+    private final int AI_MAX_DELAY = 7000;
+    private final int LOG_DELAY = 1100;
+    private final int LOG_FAST_DELAY = 450;
     private final int AI_TICK = 100;
     private final int BREWING = 0, BUYING = 1, GAME_OVER = 2;
-    private final int LOG_LINES = 4;
+    private final int LOG_LINES = 6;
     private final int DESIGN_WIDTH = 1280;
     private final int DESIGN_HEIGHT = 670;
-    private final int CHOICE_NONE = 0, CHOICE_BLUE = 1, CHOICE_FLASK = 2, CHOICE_EXPLODE = 3, CHOICE_FORTUNE = 4;
+    private final int CHOICE_NONE = 0, CHOICE_BLUE = 1, CHOICE_EXPLODE = 3, CHOICE_FORTUNE = 4;
 
     private final int BOARD_WIDTH = 330;
     private final int[] SEAT_X = { 15, 15, 935, 935 };
@@ -68,7 +70,13 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
     private ArrayList<Boolean> choiceEnabled;
     private ArrayList<Rectangle> choiceButtons;
     private Rectangle choiceSpot;
-    private boolean explodeChoiceMade;
+    private HashSet<Player> explodeChosen = new HashSet<Player>();
+    private int active;
+    private ArrayList<Integer> startQueue = new ArrayList<Integer>();
+    private boolean startChoosing;
+    private LinkedList<String> pendingLog = new LinkedList<String>();
+    private long nextLogTime;
+    private Timer logTimer;
     private ArrayList<Integer> choiceOptions;
     private boolean ask14;
     private boolean ask16;
@@ -102,6 +110,13 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         layoutCauldrons();
 
         aiTimer = new Timer(AI_TICK, this);
+        logTimer = new Timer(AI_TICK, new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                logTick();
+            }
+        });
+        logTimer.start();
+        active = firstHuman();
         addMouseListener(this);
         startRound();
     }
@@ -113,9 +128,10 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         lastDrawn = null;
         shopOpen = false;
         choiceType = CHOICE_NONE;
-        explodeChoiceMade = false;
+        explodeChosen.clear();
         ask14 = false;
         ask16 = false;
+        active = firstHuman();
 
         ArrayList<Player> players = game.getPlayers();
         for (int i = 0; i < players.size(); i++) {
@@ -129,11 +145,17 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         }
         addEvents();
 
-        if (game.needsStartChoice(user())) {
-            if (game.isFortune(1)) {
-                game.drawForFortune(user(), 4);
+        startQueue.clear();
+        for (int i = 0; i < players.size(); i++) {
+            if (!(players.get(i) instanceof AIPlayer) && game.needsStartChoice(players.get(i))) {
+                startQueue.add(i);
             }
-            openFortuneChoice();
+        }
+        startChoosing = startQueue.size() > 0;
+        if (startChoosing) {
+            nextStartChoice();
+        } else {
+            announceTurn();
         }
 
         long now = System.currentTimeMillis();
@@ -160,13 +182,16 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
             return;
         }
 
-        Player you = user();
-        if (you.hasExploded() && !explodeChoiceMade) {
-            if (choiceType == CHOICE_NONE) {
-                openExplodeChoice();
+        for (int i = 0; i < players.size(); i++) {
+            Player p = players.get(i);
+            if (!(p instanceof AIPlayer) && p.hasExploded() && !explodeChosen.contains(p)) {
+                if (choiceType == CHOICE_NONE) {
+                    active = i;
+                    openExplodeChoice();
+                }
+                repaint();
+                return;
             }
-            repaint();
-            return;
         }
 
         aiTimer.stop();
@@ -179,9 +204,79 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
             phase = GAME_OVER;
         } else {
             phase = BUYING;
+            active = firstHuman();
+            announceTurn();
             showChoiceIfNeeded();
         }
         repaint();
+    }
+
+    private void nextStartChoice() {
+        active = startQueue.remove(0);
+        if (game.isFortune(1)) {
+            game.drawForFortune(user(), 4);
+        }
+        openFortuneChoice();
+    }
+
+    private String who(String youText, String nameText) {
+        if (humanCount() == 1) {
+            return youText;
+        }
+        if (nameText.startsWith("'")) {
+            return user().getPlayerName() + nameText;
+        }
+        return user().getPlayerName() + " " + nameText;
+    }
+
+    private int humanCount() {
+        int count = 0;
+        ArrayList<Player> players = game.getPlayers();
+        for (int i = 0; i < players.size(); i++) {
+            if (!(players.get(i) instanceof AIPlayer)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private int firstHuman() {
+        return nextHuman(-1);
+    }
+
+    private int nextHuman(int after) {
+        ArrayList<Player> players = game.getPlayers();
+        for (int i = after + 1; i < players.size(); i++) {
+            if (!(players.get(i) instanceof AIPlayer)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void announceTurn() {
+        if (humanCount() > 1) {
+            if (phase == BUYING) {
+                addLog(user().getPlayerName() + "'s turn to buy");
+            } else {
+                addLog(user().getPlayerName() + "'s turn to brew");
+            }
+        }
+    }
+
+    private void advanceTurn() {
+        if (phase != BREWING || choiceType != CHOICE_NONE || !isFinished(user())) {
+            return;
+        }
+        ArrayList<Player> players = game.getPlayers();
+        for (int i = 0; i < players.size(); i++) {
+            if (!(players.get(i) instanceof AIPlayer) && !isFinished(players.get(i))) {
+                active = i;
+                lastDrawn = null;
+                announceTurn();
+                return;
+            }
+        }
     }
 
     public void finishBuying() {
@@ -230,7 +325,7 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
 
         if (putBack) {
             addLog(p.getPlayerName() + " drew " + Game.chipName(chip) + " and put it back (fortune)");
-        } else if (aiUsesFlask && p.useFlask()) {
+        } else if (aiUsesFlask && !p.hasExploded() && p.useFlask()) {
             p.updateExploded();
             addLog(p.getPlayerName() + " drew " + Game.chipName(chip) + " and used the flask");
         } else if (p.hasExploded()) {
@@ -382,15 +477,16 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         } else if (ask16) {
             ask16 = false;
             openRestartChoice();
-        } else if (you.hasExploded() && canUseFlask()) {
-            openFlaskChoice();
-        } else if (you.hasExploded() && !explodeChoiceMade) {
+        } else if (you.hasExploded() && !explodeChosen.contains(you)) {
             openExplodeChoice();
         }
     }
 
     private void openChoice(int type, String title, String text) {
         choiceType = type;
+        if (humanCount() > 1) {
+            title = user().getPlayerName() + ": " + title;
+        }
         choiceTitle = title;
         choiceText = text;
         choiceLabels = new ArrayList<String>();
@@ -415,15 +511,6 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         addChoice("Put none in", null, true);
     }
 
-    private void openFlaskChoice() {
-        Player you = user();
-        openChoice(CHOICE_FLASK, "Your pot exploded!",
-                "Your white chips add up to " + you.getWhiteChipTotal() + ", which is more than "
-                        + you.getMaxCherryBombNum() + ". You can use your flask to put the " + Game.chipName(lastDrawn)
-                        + " back in your bag and keep brewing.");
-        addChoice("Use Flask", lastDrawn, true);
-        addChoice("Keep the explosion", null, true);
-    }
 
     private void openExplodeChoice() {
         Player you = user();
@@ -458,34 +545,38 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
                 }
             }
             if (chosen != null && !you.placeToken(chosen)) {
-                addLog("Your pot is full");
+                addLog(who("Your", "'s") + " pot is full");
             } else if (chosen != null) {
                 chosen.onPlace(you, game);
                 you.updateExploded();
                 lastDrawn = chosen;
-                addLog("You put " + Game.chipName(chosen) + " in your pot");
+                addLog(who("You put", "puts") + " " + Game.chipName(chosen) + " in the pot");
             } else {
-                addLog("You put the chips back in your bag");
-            }
-        } else if (type == CHOICE_FLASK) {
-            if (index == 0) {
-                useFlask();
-            } else {
-                you.stopDrawing();
-                addLog("You keep the explosion");
+                addLog(who("You put", "puts") + " the chips back in the bag");
             }
         } else if (type == CHOICE_EXPLODE) {
             CauldronTile space = game.getScoringSpace(you);
             game.chooseAfterExploding(you, index == 1);
-            explodeChoiceMade = true;
+            explodeChosen.add(you);
             if (index == 1) {
-                addLog("You will take " + space.getMoney() + " coins");
+                addLog(you.getPlayerName() + " will take " + space.getMoney() + " coins");
             } else {
-                addLog("You will take " + space.getVictoryPoints() + " points");
+                addLog(you.getPlayerName() + " will take " + space.getVictoryPoints() + " points");
             }
         }
 
+        if (type == CHOICE_FORTUNE && startChoosing) {
+            if (startQueue.size() > 0) {
+                nextStartChoice();
+                return;
+            }
+            startChoosing = false;
+            active = firstHuman();
+            announceTurn();
+        }
+
         showChoiceIfNeeded();
+        advanceTurn();
         checkBrewingDone();
     }
 
@@ -494,14 +585,14 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         if (canUseFlask()) {
             if (you.useFlask()) {
                 you.updateExploded();
-                addLog("You put " + Game.chipName(lastDrawn) + " back with the flask");
+                addLog(who("You put", "puts") + " " + Game.chipName(lastDrawn) + " back with the flask");
                 lastDrawn = null;
             }
         }
     }
 
     private boolean canUseFlask() {
-        return lastDrawn instanceof WhiteCherryBomb && user().isHasFlask()
+        return lastDrawn instanceof WhiteCherryBomb && user().isHasFlask() && !user().hasExploded()
                 && user().getPlacedTokens().contains(lastDrawn);
     }
 
@@ -559,11 +650,12 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
 
         if (phase == BREWING && !isFinished(you)) {
             if (drawButton.contains(x, y) && !you.hasExploded()) {
+                lastDrawn = null;
                 drawFor(you);
             } else if (stopButton.contains(x, y)) {
                 boolean wasExploded = you.hasExploded();
                 you.stopDrawing();
-                addLog("You stop");
+                addLog(who("You stop", "stops"));
                 if (game.isFortune(17) && !wasExploded && !you.isFortuneDrawUsed()) {
                     you.setFortuneDrawUsed(true);
                     game.drawForFortune(you, 5);
@@ -574,6 +666,7 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
             } else if (flaskButton.contains(x, y)) {
                 useFlask();
             }
+            advanceTurn();
             checkBrewingDone();
         } else if (phase == BUYING && shopOpen && shopSpot.contains(x, y)) {
             if (closeShopButton.contains(x, y)) {
@@ -594,23 +687,33 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
                 if (you.getNumRubies() >= 2) {
                     you.spendRubies(2);
                     you.moveDroplet(1);
-                    addLog("You move your droplet (2 rubies)");
+                    addLog(who("You move", "moves") + " the droplet (2 rubies)");
                 } else {
-                    addLog("You need 2 rubies to move your droplet");
+                    addLog(who("You need", "needs") + " 2 rubies to move the droplet");
                 }
             } else if (refillButton.contains(x, y)) {
                 if (you.isHasFlask()) {
-                    addLog("Your flask is already full");
+                    addLog(who("Your", "'s") + " flask is already full");
                 } else if (you.refillFlask()) {
-                    addLog("You refill your flask (2 rubies)");
+                    addLog(who("You refill", "refills") + " the flask (2 rubies)");
                 } else {
-                    addLog("You need 2 rubies to refill your flask");
+                    addLog(who("You need", "needs") + " 2 rubies to refill the flask");
                 }
             } else if (doneButton.contains(x, y)) {
-                finishBuying();
+                int next = nextHuman(active);
+                if (next >= 0) {
+                    active = next;
+                    shopOpen = false;
+                    announceTurn();
+                    showChoiceIfNeeded();
+                } else {
+                    finishBuying();
+                }
             }
         } else if (phase == GAME_OVER) {
             if (newGameButton.contains(x, y)) {
+                aiTimer.stop();
+                logTimer.stop();
                 frame.showTitle();
             }
         }
@@ -620,14 +723,14 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
     private void buyChip(Token chip) {
         Player you = user();
         if (you.getBoughtThisRound().size() >= 2) {
-            addLog("You can only buy 2 chips each round");
+            addLog(who("You can", "can") + " only buy 2 chips each round");
         } else if (you.getMoney() < chip.getCost()) {
             addLog("Not enough coins for " + Game.chipName(chip));
         } else if (game.getShop().buy(you, chip)) {
-            addLog("You bought " + Game.chipName(chip) + " for " + chip.getCost() + " coins");
+            addLog(who("You bought", "bought") + " " + Game.chipName(chip) + " for " + chip.getCost() + " coins");
             shopItems = game.getShop().getAvailable(game.getRound());
         } else {
-            addLog("You already bought a " + Game.chipName(chip).split(" ")[0] + " chip this round");
+            addLog(who("You already bought", "already bought") + " a " + Game.chipName(chip).split(" ")[0] + " chip this round");
         }
     }
 
@@ -644,7 +747,10 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
     }
 
     public Player user() {
-        return game.getPlayers().get(0);
+        if (active < 0) {
+            return game.getPlayers().get(0);
+        }
+        return game.getPlayers().get(active);
     }
 
     public boolean isFinished(Player p) {
@@ -655,7 +761,7 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
             return true;
         }
         if (p.hasExploded()) {
-            return !(p == user() && canUseFlask());
+            return true;
         }
         return false;
     }
@@ -665,9 +771,22 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
     }
 
     public void addLog(String line) {
-        log.add(line);
-        while (log.size() > LOG_LINES) {
-            log.remove();
+        pendingLog.add(line);
+    }
+
+    private void logTick() {
+        long now = System.currentTimeMillis();
+        if (pendingLog.size() > 0 && now >= nextLogTime) {
+            log.add(pendingLog.remove());
+            while (log.size() > LOG_LINES) {
+                log.remove();
+            }
+            if (pendingLog.size() > LOG_LINES) {
+                nextLogTime = now + LOG_FAST_DELAY;
+            } else {
+                nextLogTime = now + LOG_DELAY;
+            }
+            repaint();
         }
     }
 
@@ -682,7 +801,7 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         bannerSpot = new Rectangle(470, 8, 340, 64);
         fortuneSpot = new Rectangle(400, 105, 125, 182);
         boardSpot = new Rectangle(540, 85, 340, 245);
-        logSpot = new Rectangle(400, 345, 480, 120);
+        logSpot = new Rectangle(400, 345, 480, 172);
         shopSpot = new Rectangle(360, 90, 560, 380);
 
         for (int i = 0; i < cauldrons.size(); i++) {
@@ -974,7 +1093,7 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
 
     public void drawMaterials(Graphics g, Player p, int seat) {
         boolean leftSide = SEAT_X[seat] < 640;
-        int x = leftSide ? SEAT_X[seat] + BOARD_WIDTH + 6 : SEAT_X[seat] - 52;
+        int x = leftSide ? SEAT_X[seat] + BOARD_WIDTH + 12 : SEAT_X[seat] - 58;
         int y = SEAT_Y[seat] + 40;
 
         BufferedImage ruby = image("ruby.png");
@@ -1023,7 +1142,7 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         int h = (int) (BOARD_WIDTH * view.getAspect());
         int y = SEAT_Y[seat] + h + 34;
         g.setFont(new Font("SansSerif", Font.PLAIN, 13));
-        g.setColor(Color.WHITE);
+        g.setColor(CauldronView.statusTextColor(p));
         centerText(g,
                 p.getNumVictoryPts() + " points   white " + p.getWhiteChipTotal() + " / " + p.getMaxCherryBombNum()
                         + "   bag " + p.getBag().size(),
@@ -1101,23 +1220,31 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
             g.drawString(line, r.x + 14, y);
             y += 26;
         }
+        if (pendingLog.size() > 0) {
+            g.setColor(new Color(255, 255, 255, 140));
+            g.setFont(new Font("SansSerif", Font.ITALIC, 11));
+            g.drawString("more coming...", r.x + r.width - 90, r.y + r.height - 8);
+        }
     }
 
     public void drawControls(Graphics g) {
         if (phase == BREWING) {
             Player you = user();
             if (!isFinished(you)) {
-                if (you.hasExploded()) {
-                    drawButton(g, stopButton, "Accept");
-                    drawButton(g, flaskButton, "Use Flask");
-                    g.setColor(new Color(255, 120, 100));
-                    g.setFont(new Font("SansSerif", Font.BOLD, 15));
-                    centerText(g, "Your pot exploded! Use your flask to put the white chip back?", 640, 585);
+                drawButton(g, drawButton, "Draw Chip");
+                drawButton(g, stopButton, "Stop");
+                drawButton(g, flaskButton, "Use Flask", canUseFlask());
+                String who = humanCount() > 1 ? you.getPlayerName() + "'s turn: " : "Your turn: ";
+                String hint;
+                if (canUseFlask()) {
+                    hint = "use your flask to put that white back, or keep going";
                 } else {
-                    drawButton(g, drawButton, "Draw Chip");
-                    drawButton(g, stopButton, "Stop");
-                    drawButton(g, flaskButton, "Use Flask", canUseFlask());
+                    hint = "draw a chip or stop (white " + you.getWhiteChipTotal() + " of "
+                            + you.getMaxCherryBombNum() + ")";
                 }
+                g.setColor(new Color(255, 236, 180));
+                g.setFont(new Font("SansSerif", Font.BOLD, 14));
+                centerText(g, who + hint, 640, 585);
             } else {
                 g.setColor(Color.WHITE);
                 g.setFont(new Font("SansSerif", Font.ITALIC, 15));
@@ -1128,6 +1255,12 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
             drawButton(g, dropletButton, "Move Droplet");
             drawButton(g, refillButton, "Refill Flask");
             drawButton(g, doneButton, "Done Buying");
+            Player you = user();
+            String who = humanCount() > 1 ? you.getPlayerName() + ": " : "";
+            g.setColor(new Color(255, 236, 180));
+            g.setFont(new Font("SansSerif", Font.BOLD, 14));
+            centerText(g, who + you.getMoney() + " coins, " + you.getNumRubies()
+                    + " rubies. Buy up to 2 chips, then Done Buying", 640, 585);
         } else if (phase == GAME_OVER) {
             drawButton(g, newGameButton, "New Game");
         }

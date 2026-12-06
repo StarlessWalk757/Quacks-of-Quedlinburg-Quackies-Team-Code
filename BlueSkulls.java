@@ -44,8 +44,7 @@ public class BlueSkulls extends Token {
             }
         }
 
-        if (chosen != null) {
-            p.placeToken(chosen);
+        if (chosen != null && p.placeToken(chosen)) {
             chosen.onPlace(p, g);
         }
     }

@@ -3,18 +3,13 @@ public class AIPlayer extends Player {
     private double riskTolerance;
     public AIPlayer(String name, int version) {
         super(name, version);
-        // Random risk tolerance between 0.2 and 0.4
         riskTolerance = 0.2 + (Math.random() * 0.2);
     }
-
 
     public double getRiskTolerance() {
         return riskTolerance;
     }
 
-
-    // Calculates the chance of drawing a white chip
-    // that would cause an explosion.
     public double explodeChance() {
     int totalChips = getBag().size();
     if (totalChips == 0) {
@@ -37,69 +32,48 @@ public class AIPlayer extends Player {
     return (double) badChips / totalChips;
 }
 
-
-    // Decides whether the AI should draw another chip.
     public boolean wantsToDraw() {
-
 
         if (getBag().isEmpty()) {
             return false;
         }
 
-
         if (hasExploded() || isStopped()) {
             return false;
         }
 
-
         return explodeChance() <= riskTolerance;
     }
 
-
-    // Decides whether the AI should use its flask.
     public boolean wantsFlask(Token drawn) {
-
 
         if (drawn == null || !isHasFlask()) {
             return false;
         }
 
-
         if (!drawn.getName().equalsIgnoreCase("White Cherry Bomb")) {
             return false;
         }
 
-
         int possibleTotal = getWhiteChipTotal() + drawn.getNumSpaces();
-
 
        if (possibleTotal > getMaxCherryBombNum()) {
             return true;
         }
 
-
         return false;
     }
 
-
-    // Chooses up to two affordable chips.
-    // AI chooses the most expensive chips.
     public ArrayList<Token> chooseChips(ArrayList<Token> shop) {
-
 
         ArrayList<Token> purchased = new ArrayList<Token>();
         ArrayList<Token> available = new ArrayList<Token>(shop);
 
-
-        // Sort from most expensive to least expensive.
         for (int i = 0; i < available.size(); i++) {
-
 
             for (int j = i + 1; j < available.size(); j++) {
 
-
                 if (available.get(j).getCost() > available.get(i).getCost()) {
-
 
                     Token temp = available.get(i);
                     available.set(i, available.get(j));
@@ -108,41 +82,30 @@ public class AIPlayer extends Player {
             }
         }
 
-
         int money = getMoney();
 
-
         for (int i = 0; i < available.size(); i++) {
-
 
             if (purchased.size() >= 2) {
                 break;
             }
 
-
             Token token = available.get(i);
-
 
             if (token.getCost() <= money) {
 
-
                 boolean alreadyHaveColor = false;
-
 
                 for (int j = 0; j < purchased.size(); j++) {
 
-
                     if (purchased.get(j).getName()
                             .equalsIgnoreCase(token.getName())) {
-
 
                         alreadyHaveColor = true;
                     }
                 }
 
-
                 if (!alreadyHaveColor) {
-
 
                     purchased.add(token);
                     money -= token.getCost();
@@ -150,19 +113,14 @@ public class AIPlayer extends Player {
             }
         }
 
-
         return purchased;
     }
 
-
-    // AI moves its droplet if it has at least 2 rubies.
     public boolean wantsDroplet() {
-
 
         if (getNumRubies() >= 2) {
             return true;
         }
-
 
         return false;
     }
@@ -181,4 +139,59 @@ public class AIPlayer extends Player {
 
     return total;
 }
+
+    public int chooseFortuneOption(int cardId, Game g) {
+        if (cardId == 0) {
+            return 0;
+        } else if (cardId == 1) {
+            ArrayList<Token> drawn = getPendingDraw();
+            int best = -1;
+            for (int i = 0; i < drawn.size(); i++) {
+                if (Game.upgraded(drawn.get(i), getVersion()) != null
+                        && (best < 0 || drawn.get(i).getNumSpaces() > drawn.get(best).getNumSpaces())) {
+                    best = i;
+                }
+            }
+            return best;
+        } else if (cardId == 3) {
+            return 0;
+        } else if (cardId == 4) {
+            return 1;
+        } else if (cardId == 7) {
+            if (getRatTails() >= 4) {
+                return 0;
+            }
+            return 1;
+        } else if (cardId == 8) {
+            if (getNumRubies() >= 2) {
+                return 3;
+            }
+            return 0;
+        } else if (cardId == 10) {
+            if (g.getRound() <= 5) {
+                return 1;
+            }
+            return 0;
+        } else if (cardId == 14) {
+            return 1;
+        } else if (cardId == 16) {
+            if (hasExploded() || getWhiteChipTotal() >= getMaxCherryBombNum() - 1) {
+                return 1;
+            }
+            return 0;
+        } else if (cardId == 17) {
+            ArrayList<Token> drawn = getPendingDraw();
+            int best = -1;
+            for (int i = 0; i < drawn.size(); i++) {
+                Token t = drawn.get(i);
+                if (!(t instanceof WhiteCherryBomb) && (best < 0 || t.getNumSpaces() > drawn.get(best).getNumSpaces())) {
+                    best = i;
+                }
+            }
+            return best;
+        } else if (cardId == 19) {
+            return 1;
+        }
+        return 0;
+    }
 }

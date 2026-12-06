@@ -60,6 +60,7 @@ public class CauldronView {
             { 829, 391 }, { 809, 240 }
     };
     private int[][] SPOTS;
+    private int[] FLASK_SPOT;
 
     private Player player;
     private String boardImage;
@@ -76,12 +77,16 @@ public class CauldronView {
         this.cauldronImg = QuacksPanel.loadImage(name, true);
         if (name.contains("blue")) {
             SPOTS = BLUE_SPOTS;
+            FLASK_SPOT = new int[] { 870, 869 };
         } else if (name.contains("green")) {
             SPOTS = GREEN_SPOTS;
+            FLASK_SPOT = new int[] { 864, 867 };
         } else if (name.contains("red")) {
             SPOTS = RED_SPOTS;
+            FLASK_SPOT = new int[] { 866, 876 };
         } else {
             SPOTS = YELLOW_SPOTS;
+            FLASK_SPOT = new int[] { 860, 888 };
         }
     }
 
@@ -107,6 +112,14 @@ public class CauldronView {
             i = SPOTS.length - 1;
         }
         return new Point(x + (width * SPOTS[i][0]) / 1000, y + (height * SPOTS[i][1]) / 1000);
+    }
+
+    public Point flaskCenter() {
+        return new Point(x + (width * FLASK_SPOT[0]) / 1000, y + (height * FLASK_SPOT[1]) / 1000);
+    }
+
+    public int plateHeight() {
+        return height * 174 / 1000;
     }
 
     public void draw(Graphics g) {
@@ -207,43 +220,34 @@ public class CauldronView {
     }
 
     private void drawStatus(Graphics g) {
-        g.setColor(Color.WHITE);
-        g.setFont(new Font("Serif", Font.BOLD, Math.max(12, width / 25)));
-
-        String name;
-        int rubies;
-        String status;
+        String name = "Player";
+        int rubies = 0;
+        String status = "Brewing";
+        Color box = new Color(46, 125, 50);
 
         if (player != null) {
             name = player.getPlayerName();
             rubies = player.getNumRubies();
             if (player.hasExploded()) {
                 status = "Exploded";
-                g.setColor(Color.orange);
-                g.drawRect(x, y, width, height);
+                box = new Color(183, 28, 28);
             } else if (player.isStopped()) {
                 status = "Stopped";
-                g.setColor(new Color(128, 0, 128));
-                g.drawRect(x, y, width, height);
-            } else {
-                status = "Brewing";
-                g.setColor(new Color(128, 0, 128));
-                g.drawRect(x, y, width, height);
+                box = new Color(97, 97, 97);
             }
-        } else {
-            name = "Player";
-            rubies = 0;
-            status = "Brewing";
         }
 
-        String statusText = name + " | Rubies: " + rubies + " | Status: " + status;
+        int boxY = y + height + 3;
+        int boxHeight = 40;
+        g.setColor(box);
+        g.fillRoundRect(x, boxY, width, boxHeight, 14, 14);
+        g.setColor(new Color(255, 255, 255, 90));
+        g.drawRoundRect(x, boxY, width, boxHeight, 14, 14);
 
+        String statusText = name + " | Rubies: " + rubies + " | " + status;
         g.setColor(Color.WHITE);
+        g.setFont(new Font("Serif", Font.BOLD, Math.max(12, width / 25)));
         FontMetrics fm = g.getFontMetrics();
-        int textWidth = fm.stringWidth(statusText);
-        int textX = x + (width - textWidth) / 2;
-        int textY = y + height + fm.getHeight();
-
-        g.drawString(statusText, textX, textY);
+        g.drawString(statusText, x + (width - fm.stringWidth(statusText)) / 2, boxY + fm.getAscent() + 2);
     }
 }

@@ -15,7 +15,7 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
     private final int LOG_LINES = 4;
     private final int DESIGN_WIDTH = 1280;
     private final int DESIGN_HEIGHT = 670;
-    private final int CHOICE_NONE = 0, CHOICE_BLUE = 1, CHOICE_FLASK = 2, CHOICE_EXPLODE = 3;
+    private final int CHOICE_NONE = 0, CHOICE_BLUE = 1, CHOICE_FLASK = 2, CHOICE_EXPLODE = 3, CHOICE_FORTUNE = 4;
 
     private final int BOARD_WIDTH = 330;
     private final int[] SEAT_X = { 15, 15, 935, 935 };
@@ -69,6 +69,9 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
     private ArrayList<Rectangle> choiceButtons;
     private Rectangle choiceSpot;
     private boolean explodeChoiceMade;
+    private ArrayList<Integer> choiceOptions;
+    private boolean ask14;
+    private boolean ask16;
 
     private Rectangle bannerSpot, fortuneSpot, boardSpot, logSpot, shopSpot;
     private Rectangle drawButton, stopButton, flaskButton;
@@ -87,6 +90,7 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         choiceTokens = new ArrayList<Token>();
         choiceEnabled = new ArrayList<Boolean>();
         choiceButtons = new ArrayList<Rectangle>();
+        choiceOptions = new ArrayList<Integer>();
         choiceType = CHOICE_NONE;
 
         cauldrons = new ArrayList<CauldronView>();
@@ -110,9 +114,29 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         shopOpen = false;
         choiceType = CHOICE_NONE;
         explodeChoiceMade = false;
+        ask14 = false;
+        ask16 = false;
+
+        ArrayList<Player> players = game.getPlayers();
+        for (int i = 0; i < players.size(); i++) {
+            if (players.get(i) instanceof AIPlayer && game.needsStartChoice(players.get(i))) {
+                AIPlayer ai = (AIPlayer) players.get(i);
+                if (game.isFortune(1)) {
+                    game.drawForFortune(ai, 4);
+                }
+                game.applyFortuneChoice(ai, ai.chooseFortuneOption(fortuneId(), game));
+            }
+        }
+        addEvents();
+
+        if (game.needsStartChoice(user())) {
+            if (game.isFortune(1)) {
+                game.drawForFortune(user(), 4);
+            }
+            openFortuneChoice();
+        }
 
         long now = System.currentTimeMillis();
-        ArrayList<Player> players = game.getPlayers();
         for (int i = 0; i < players.size(); i++) {
             if (players.get(i) instanceof AIPlayer) {
                 nextAIMove[i] = now + randomDelay();
@@ -131,6 +155,9 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
             if (!isFinished(players.get(i))) {
                 return;
             }
+        }
+        if (choiceType != CHOICE_NONE && choiceType != CHOICE_EXPLODE) {
+            return;
         }
 
         Player you = user();
@@ -152,6 +179,7 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
             phase = GAME_OVER;
         } else {
             phase = BUYING;
+            showChoiceIfNeeded();
         }
         repaint();
     }
@@ -178,17 +206,47 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
             aiUsesFlask = ((AIPlayer) p).wantsFlask(chip);
         }
 
-        p.placeToken(chip);
+        if (!p.placeToken(chip)) {
+            addLog(p.getPlayerName() + "'s pot is full");
+            return null;
+        }
         chip.onPlace(p, game);
         p.updateExploded();
 
-        if (aiUsesFlask && p.useFlask()) {
+        boolean putBack = false;
+        if (game.isFortune(14) && chip instanceof WhiteCherryBomb && !p.hasDrawnFirstWhite()) {
+            p.setDrawnFirstWhite(true);
+            if (p instanceof AIPlayer) {
+                int option = ((AIPlayer) p).chooseFortuneOption(14, game);
+                if (option == 1) {
+                    game.applyFortuneChoice(p, 1);
+                    putBack = true;
+                    aiUsesFlask = false;
+                }
+            } else {
+                ask14 = true;
+            }
+        }
+
+        if (putBack) {
+            addLog(p.getPlayerName() + " drew " + Game.chipName(chip) + " and put it back (fortune)");
+        } else if (aiUsesFlask && p.useFlask()) {
             p.updateExploded();
             addLog(p.getPlayerName() + " drew " + Game.chipName(chip) + " and used the flask");
         } else if (p.hasExploded()) {
             addLog(p.getPlayerName() + " drew " + Game.chipName(chip) + " and exploded!");
         } else {
             addLog(p.getPlayerName() + " drew " + Game.chipName(chip));
+        }
+
+        if (game.isFortune(16) && !p.isRestartOffered() && p.getPlacedTokens().size() >= 5) {
+            p.setRestartOffered(true);
+            if (p instanceof AIPlayer) {
+                game.applyFortuneChoice(p, ((AIPlayer) p).chooseFortuneOption(16, game));
+                addEvents();
+            } else {
+                ask16 = true;
+            }
         }
 
         if (p == user()) {
@@ -198,10 +256,132 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         return chip;
     }
 
+    private int fortuneId() {
+        if (game.getCurrentFortune() == null) {
+            return -1;
+        }
+        return game.getCurrentFortune().getFortuneID();
+    }
+
+    private void addOption(String label, Token chip, boolean enabled, int option) {
+        choiceLabels.add(label);
+        choiceTokens.add(chip);
+        choiceEnabled.add(enabled);
+        choiceOptions.add(option);
+    }
+
+    private void openFortuneChoice() {
+        Player you = user();
+        int id = fortuneId();
+        int v = game.getVersion();
+        openChoice(CHOICE_FORTUNE, "Fortune Card", game.getCurrentFortune().getDescription());
+
+        if (id == 0) {
+            addOption("Keep rat tails", null, true, 0);
+            for (int k = 1; k <= 3 && k <= you.getRatTails(); k++) {
+                addOption(k == 1 ? "1 ruby" : k + " rubies", null, true, k);
+            }
+        } else if (id == 1) {
+            ArrayList<Token> drawn = you.getPendingDraw();
+            boolean any = Game.anyUpgradable(drawn, v);
+            for (int i = 0; i < drawn.size(); i++) {
+                Token t = drawn.get(i);
+                Token up = Game.upgraded(t, v);
+                String label = up == null ? Game.chipName(t) : Game.chipName(t) + " to " + up.getNumSpaces();
+                addOption(label, t, up != null, i);
+            }
+            addOption(any ? "Don't trade" : "Take a green 1", any ? null : new GreenSpider(1, v), true, -1);
+        } else if (id == 3) {
+            addOption("Move droplet 2", null, true, 0);
+            addOption("Take a purple", new PurpleGhost(1, v), true, 1);
+        } else if (id == 4) {
+            addOption("Black 1", new BlackMoth(1, v), true, 0);
+            addOption("3 rubies", null, true, 1);
+            for (int c = 0; c < 4; c++) {
+                Token t = game.colorChip(c, 2);
+                addOption(Game.chipName(t), t, true, c + 2);
+            }
+        } else if (id == 7) {
+            addOption(you.getRatTails() == 1 ? "1 point" : you.getRatTails() + " points", null, true, 0);
+            for (int c = 0; c < 4; c++) {
+                Token t = game.colorChip(c, 4);
+                addOption(Game.chipName(t), t, true, c + 1);
+            }
+        } else if (id == 8) {
+            addOption("Don't trade", null, true, 0);
+            for (int o = 1; o <= 5; o++) {
+                Token t = game.oneChip(o);
+                addOption(Game.chipName(t), t, you.getNumRubies() > 0, o);
+            }
+        } else if (id == 10) {
+            addOption("Take 4 points", null, true, 0);
+            addOption("Remove a white 1", new WhiteCherryBomb(1, v), hasWhiteOne(you), 1);
+        }
+    }
+
+    private boolean hasWhiteOne(Player p) {
+        ArrayList<Token> chips = p.getTokenList();
+        for (int i = 0; i < chips.size(); i++) {
+            if (chips.get(i) instanceof WhiteCherryBomb && chips.get(i).getNumSpaces() == 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void openWhiteBackChoice() {
+        openChoice(CHOICE_FORTUNE, "Fortune: First White Chip",
+                "This is the first white chip you drew this round. You may put it back into your bag.");
+        addOption("Keep it in the pot", null, true, 0);
+        addOption("Put it back", lastDrawn, true, 1);
+    }
+
+    private void openRestartChoice() {
+        openChoice(CHOICE_FORTUNE, "Fortune: Start Over?",
+                "You've placed your first 5 chips. Keep going, or put every chip back in your bag and start this round over. You only get this choice once.");
+        addOption("Keep going", null, true, 0);
+        addOption("Start over", null, true, 1);
+    }
+
+    private void openExtraDrawChoice() {
+        ArrayList<Token> drawn = user().getPendingDraw();
+        openChoice(CHOICE_FORTUNE, "Fortune: Extra Chip",
+                "You stopped without exploding, so you drew " + drawn.size() + (drawn.size() == 1 ? " chip" : " chips") + ". You may place 1 of them in your pot. White chips can't be picked.");
+        for (int i = 0; i < drawn.size(); i++) {
+            Token t = drawn.get(i);
+            addOption(Game.chipName(t), t, !(t instanceof WhiteCherryBomb), i);
+        }
+        addOption("Place none", null, true, -1);
+    }
+
+    private void openGiftChoice() {
+        openChoice(CHOICE_FORTUNE, "Fortune: Free Chip",
+                "The player to your right exploded, so you get any one 2-chip.");
+        for (int c = 0; c < 4; c++) {
+            Token t = game.colorChip(c, 2);
+            addOption(Game.chipName(t), t, true, c);
+        }
+    }
+
     private void showChoiceIfNeeded() {
         Player you = user();
-        if (you.getPendingDraw().size() > 0) {
+        if (phase == BUYING) {
+            if (game.getPendingGifts(you) > 0) {
+                openGiftChoice();
+            }
+            return;
+        }
+        if (phase != BREWING) {
+            return;
+        }
+        if (ask14) {
+            ask14 = false;
+            openWhiteBackChoice();
+        } else if (you.getPendingDraw().size() > 0) {
             openBlueChoice();
+        } else if (ask16) {
+            ask16 = false;
+            openRestartChoice();
         } else if (you.hasExploded() && canUseFlask()) {
             openFlaskChoice();
         } else if (you.hasExploded() && !explodeChoiceMade) {
@@ -217,12 +397,11 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         choiceTokens = new ArrayList<Token>();
         choiceEnabled = new ArrayList<Boolean>();
         choiceButtons = new ArrayList<Rectangle>();
+        choiceOptions = new ArrayList<Integer>();
     }
 
     private void addChoice(String label, Token chip, boolean enabled) {
-        choiceLabels.add(label);
-        choiceTokens.add(chip);
-        choiceEnabled.add(enabled);
+        addOption(label, chip, enabled, choiceLabels.size());
     }
 
     private void openBlueChoice() {
@@ -260,7 +439,13 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         int type = choiceType;
         choiceType = CHOICE_NONE;
 
-        if (type == CHOICE_BLUE) {
+        if (type == CHOICE_FORTUNE) {
+            game.applyFortuneChoice(you, choiceOptions.get(index));
+            addEvents();
+            if (game.isFortune(16) && choiceOptions.get(index) == 1) {
+                lastDrawn = null;
+            }
+        } else if (type == CHOICE_BLUE) {
             ArrayList<Token> drawn = new ArrayList<Token>(you.getPendingDraw());
             you.getPendingDraw().clear();
             Token chosen = null;
@@ -272,8 +457,9 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
                     you.fillBag(drawn.get(i));
                 }
             }
-            if (chosen != null) {
-                you.placeToken(chosen);
+            if (chosen != null && !you.placeToken(chosen)) {
+                addLog("Your pot is full");
+            } else if (chosen != null) {
                 chosen.onPlace(you, game);
                 you.updateExploded();
                 lastDrawn = chosen;
@@ -325,6 +511,12 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         } else {
             ai.stopDrawing();
             addLog(ai.getPlayerName() + " stops");
+            if (game.isFortune(17) && !ai.hasExploded() && !ai.isFortuneDrawUsed()) {
+                ai.setFortuneDrawUsed(true);
+                game.drawForFortune(ai, 5);
+                game.applyFortuneChoice(ai, ai.chooseFortuneOption(17, game));
+                addEvents();
+            }
         }
     }
 
@@ -369,8 +561,16 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
             if (drawButton.contains(x, y) && !you.hasExploded()) {
                 drawFor(you);
             } else if (stopButton.contains(x, y)) {
+                boolean wasExploded = you.hasExploded();
                 you.stopDrawing();
                 addLog("You stop");
+                if (game.isFortune(17) && !wasExploded && !you.isFortuneDrawUsed()) {
+                    you.setFortuneDrawUsed(true);
+                    game.drawForFortune(you, 5);
+                    if (you.getPendingDraw().size() > 0) {
+                        openExtraDrawChoice();
+                    }
+                }
             } else if (flaskButton.contains(x, y)) {
                 useFlask();
             }
@@ -790,27 +990,31 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         g.setFont(new Font("SansSerif", Font.BOLD, 14));
         g.drawString("x" + p.getNumRubies(), x + 26, y + 17);
 
-        int fy = y + 34;
+        CauldronView view = cauldrons.get(seat);
+        Point plate = view.flaskCenter();
         String flaskName = p.isHasFlask() ? POT_COLOR_NAME[seat] + "_flask_full.png" : "flask_empty.png";
         BufferedImage flask = image(flaskName);
+        int fh = view.plateHeight() * 3 / 2;
         if (flask != null) {
-            int fh = 44;
             int fw = flask.getWidth() * fh / flask.getHeight();
-            g.drawImage(flask, x, fy, fw, fh, this);
+            g.drawImage(flask, plate.x - fw / 2, plate.y - fh + view.plateHeight() / 3, fw, fh, this);
         } else {
+            int fw = fh * 2 / 3;
+            int fx = plate.x - fw / 2;
+            int fy = plate.y - fh + view.plateHeight() / 3;
             g.setColor(new Color(220, 230, 240));
-            g.drawRect(x + 10, fy, 10, 12);
-            g.drawOval(x, fy + 10, 30, 32);
+            g.drawRect(fx + fw / 2 - 4, fy, 8, fh / 4);
+            g.drawOval(fx, fy + fh / 4, fw, fh * 3 / 4);
             if (p.isHasFlask()) {
                 g.setColor(new Color(150, 220, 120));
-                g.fillOval(x + 3, fy + 15, 24, 24);
+                g.fillOval(fx + 3, fy + fh / 4 + 3, fw - 6, fh * 3 / 4 - 6);
             }
         }
 
         if (phase == BUYING) {
             g.setFont(new Font("SansSerif", Font.BOLD, 13));
             g.setColor(new Color(250, 210, 90));
-            g.drawString(p.getMoney() + "c", x, fy + 64);
+            g.drawString(p.getMoney() + "c", x, y + 50);
         }
     }
 

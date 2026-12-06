@@ -3,9 +3,11 @@ import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.event.MouseListener;
 import java.awt.event.MouseEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.KeyListener;
 import java.util.ArrayList;
 
-public class TitlePanel extends JPanel implements MouseListener {
+public class TitlePanel extends JPanel implements MouseListener, KeyListener {
     private final Rectangle PLAY_SPOT = new Rectangle(785, 722, 350, 178);
     private final Rectangle HELP_SPOT = new Rectangle(1688, 868, 164, 164);
     private final Rectangle EXIT_SPOT = new Rectangle(40, 45, 135, 110);
@@ -50,6 +52,13 @@ public class TitlePanel extends JPanel implements MouseListener {
         nextButton = new Rectangle();
 
         addMouseListener(this);
+        addKeyListener(this);
+        setFocusable(true);
+    }
+
+    public void addNotify() {
+        super.addNotify();
+        requestFocusInWindow();
     }
 
     private Image loadImage(String path) {
@@ -139,6 +148,7 @@ public class TitlePanel extends JPanel implements MouseListener {
     }
 
     public void mousePressed(MouseEvent e) {
+        requestFocusInWindow();
         Point p = e.getPoint();
 
         if (showingHelp) {
@@ -157,6 +167,27 @@ public class TitlePanel extends JPanel implements MouseListener {
             rulesPage = 0;
             repaint();
         }
+    }
+
+    public void keyPressed(KeyEvent e) {
+        if (!showingHelp) {
+            return;
+        }
+        int key = e.getKeyCode();
+        if (key == KeyEvent.VK_RIGHT && rulesPage < rules.size() - 1) {
+            rulesPage++;
+        } else if (key == KeyEvent.VK_LEFT && rulesPage > 0) {
+            rulesPage--;
+        } else if (key == KeyEvent.VK_ESCAPE) {
+            showingHelp = false;
+        }
+        repaint();
+    }
+
+    public void keyReleased(KeyEvent e) {
+    }
+
+    public void keyTyped(KeyEvent e) {
     }
 
     public void mouseClicked(MouseEvent e) {

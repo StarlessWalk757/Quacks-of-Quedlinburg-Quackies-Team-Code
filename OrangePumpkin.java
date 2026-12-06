@@ -8,4 +8,10 @@ public class OrangePumpkin extends Token {
         cost = 3;
         setName("Orange Pumpkin");
     }
+
+    public void onPlace(Player p, Game g) {
+        if (g != null && g.isFortune(22)) {
+            p.moveLastToken(1);
+        }
+    }
 }

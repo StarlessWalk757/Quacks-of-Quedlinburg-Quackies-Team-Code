@@ -55,6 +55,13 @@ public class Cauldron {
         placeAt(lastChipIndex() + t.getNumSpaces(), t);
     }
 
+    public boolean isTaken(int index) {
+        if (index > TOTAL_NUMBER_OF_SPACES - 1) {
+            index = TOTAL_NUMBER_OF_SPACES - 1;
+        }
+        return pot.get(index).getToken() != null;
+    }
+
     public void placeAt(int index, Token t) {
         if (index > TOTAL_NUMBER_OF_SPACES - 1) {
             index = TOTAL_NUMBER_OF_SPACES - 1;

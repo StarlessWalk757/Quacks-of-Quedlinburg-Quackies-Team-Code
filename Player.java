@@ -21,6 +21,11 @@ public class Player {
     private boolean drawnFirstWhite;
     private boolean restartOffered;
     private boolean fortuneDrawUsed;
+    private int orangeBonus;
+
+    public void setOrangeBonus(int orangeBonus) {
+        this.orangeBonus = orangeBonus;
+    }
 
     public Player(String name, int ver) {
         playerName = name;
@@ -31,6 +36,7 @@ public class Player {
         cauldron = new Cauldron();
         maxCherryBombNum = 7;
         hasFlask = true;
+        orangeBonus = 0;
     }
 
     public boolean useFlask() {
@@ -121,7 +127,11 @@ public class Player {
     }
 
     public boolean placeToken(Token t) {
-        int target = potPosition + t.getNumSpaces();
+        int steps = t.getNumSpaces();
+        if(t.getName().equals("Orange Pumpkin")){
+            steps += orangeBonus;
+        }
+        int target = potPosition + steps;
         if (target > cauldron.getTotalSpaces() - 1) {
             target = cauldron.getTotalSpaces() - 1;
         }

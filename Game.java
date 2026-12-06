@@ -14,6 +14,7 @@ public class Game {
     private ArrayList<String> events;
     private HashMap<Player, Boolean> explodeChoices = new HashMap<Player, Boolean>();
     private HashMap<Player, Integer> pendingGifts = new HashMap<Player, Integer>();
+    private HashSet<Player> brewChoiceUsed = new HashSet<Player>();
 
     public Game(ArrayList<String> playerNames, int version) {
         this(playerNames, version, 1);
@@ -57,6 +58,7 @@ public class Game {
     public void playRound() {
         round++;
         explodeChoices.clear();
+        brewChoiceUsed.clear();
         pendingGifts.clear();
         events.add("Round " + round + " begins");
 
@@ -72,6 +74,11 @@ public class Game {
         }
 
         revealFortune();
+        if(fortuneIs(22)){
+            for(int i = 0; i < players.size(); i++){
+                players.get(i).setOrangeBonus(1);
+            }
+        }
         giveRatTails();
         for (int i = 0; i < players.size(); i++) {
             brewingPhase(players.get(i));
@@ -156,6 +163,21 @@ public class Game {
             return p.getNumRubies() > 0;
         }
         return id == 1 || id == 3 || id == 4 || id == 7 || id == 10;
+    }
+
+    public boolean needsBrewChoice(Player p){
+        if(currentFortune == null || brewChoiceUsed.contains(p)){
+            return false;
+        }
+        int id = currentFortune.getFortuneID();
+        if(id == 14){
+            return p.hasDrawnFirstWhite();
+        }
+        return id == 16 || id == 17;
+    }
+
+    public boolean needsGiftChoice(Player p){
+        return fortuneIs(19) && getPendingGifts(p) > 0;
     }
 
     public void drawForFortune(Player p, int count) {
@@ -319,16 +341,19 @@ public class Game {
             }
         } else if (id == 14) {
             if (option == 1 && p.takeBackLast()) {
+                brewChoiceUsed.add(p);
                 events.add(name + " puts their first white chip back in the bag");
             }
         } else if (id == 16) {
             if (option == 1) {
+                brewChoiceUsed.add(p);
                 p.restartBrewing();
                 events.add(name + " starts the round over");
             } else {
                 events.add(name + " keeps going");
             }
         } else if (id == 17) {
+            brewChoiceUsed.add(p);
             ArrayList<Token> drawn = new ArrayList<Token>(p.getPendingDraw());
             p.getPendingDraw().clear();
             Token chosen = null;

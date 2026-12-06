@@ -72,6 +72,8 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
     private Rectangle choiceSpot;
     private HashSet<Player> explodeChosen = new HashSet<Player>();
     private int active;
+    private boolean turnDone;
+    private boolean keptWhite;
     private ArrayList<Integer> startQueue = new ArrayList<Integer>();
     private boolean startChoosing;
     private LinkedList<String> pendingLog = new LinkedList<String>();
@@ -132,6 +134,8 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         ask14 = false;
         ask16 = false;
         active = firstHuman();
+        turnDone = false;
+        keptWhite = false;
 
         ArrayList<Player> players = game.getPlayers();
         for (int i = 0; i < players.size(); i++) {
@@ -264,16 +268,29 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         }
     }
 
+    private boolean waitingOnFlask() {
+        return canUseFlask() && !keptWhite;
+    }
+
     private void advanceTurn() {
-        if (phase != BREWING || choiceType != CHOICE_NONE || !isFinished(user())) {
+        if (phase != BREWING || choiceType != CHOICE_NONE) {
             return;
         }
+        Player you = user();
+        if (!isFinished(you)) {
+            if (humanCount() == 1 || !turnDone || waitingOnFlask()) {
+                return;
+            }
+        }
         ArrayList<Player> players = game.getPlayers();
-        for (int i = 0; i < players.size(); i++) {
-            if (!(players.get(i) instanceof AIPlayer) && !isFinished(players.get(i))) {
+        for (int k = 1; k <= players.size(); k++) {
+            int i = (active + k) % players.size();
+            Player p = players.get(i);
+            if (!(p instanceof AIPlayer) && !isFinished(p)) {
                 active = i;
                 lastDrawn = null;
-                announceTurn();
+                turnDone = false;
+                keptWhite = false;
                 return;
             }
         }
@@ -649,9 +666,13 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         }
 
         if (phase == BREWING && !isFinished(you)) {
-            if (drawButton.contains(x, y) && !you.hasExploded()) {
+            if (drawButton.contains(x, y) && turnDone && waitingOnFlask()) {
+                keptWhite = true;
+            } else if (drawButton.contains(x, y) && !you.hasExploded()) {
                 lastDrawn = null;
+                keptWhite = false;
                 drawFor(you);
+                turnDone = true;
             } else if (stopButton.contains(x, y)) {
                 boolean wasExploded = you.hasExploded();
                 you.stopDrawing();
@@ -1231,12 +1252,15 @@ public class QuacksPanel extends JPanel implements MouseListener, ActionListener
         if (phase == BREWING) {
             Player you = user();
             if (!isFinished(you)) {
-                drawButton(g, drawButton, "Draw Chip");
+                boolean deciding = humanCount() > 1 && turnDone && waitingOnFlask();
+                drawButton(g, drawButton, deciding ? "Keep It" : "Draw Chip");
                 drawButton(g, stopButton, "Stop");
                 drawButton(g, flaskButton, "Use Flask", canUseFlask());
                 String who = humanCount() > 1 ? you.getPlayerName() + "'s turn: " : "Your turn: ";
                 String hint;
-                if (canUseFlask()) {
+                if (deciding) {
+                    hint = "use your flask to put that white back, or keep it";
+                } else if (canUseFlask()) {
                     hint = "use your flask to put that white back, or keep going";
                 } else {
                     hint = "draw a chip or stop (white " + you.getWhiteChipTotal() + " of "

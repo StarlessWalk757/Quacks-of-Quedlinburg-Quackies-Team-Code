@@ -6,7 +6,7 @@ public class GreenSpider extends Token {
         super(n, "", v);
         String d = "";
         if (v == 1) {
-            d = "For each green chip that is the last or next-to-last chip in your pot, you recieve 1 ruby.";
+            d = "For each green chip that is the last or next-to-last chip in your pot, you receive 1 ruby.";
         } else if (v == 2) {
             d = "For each green chip that is the last or next-to-last chip in your pot, take 1 of the indicated ingredients";
         } else if (v == 3) {
@@ -39,6 +39,9 @@ public class GreenSpider extends Token {
             int size = tokens.size();
             if ((size >= 1 && tokens.get(size - 1) == this) || (size >= 2 && tokens.get(size - 2) == this)) {
                 p.addRubies(1);
+                if (g != null) {
+                    g.addEvent(p.getPlayerName() + "'s green " + getNumSpaces() + " is one of their last 2 chips: +1 ruby");
+                }
             }
         }
     }

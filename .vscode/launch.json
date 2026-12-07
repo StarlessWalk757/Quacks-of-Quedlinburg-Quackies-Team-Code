@@ -1,0 +1,35 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "QuacksRunner",
+            "request": "launch",
+            "mainClass": "QuacksRunner",
+            "projectName": "Quacks of Quedlinburg Coding_2a1bd267"
+        },
+        {
+            "type": "java",
+            "name": "QuacksRunner",
+            "request": "launch",
+            "mainClass": "QuacksRunner",
+            "projectName": "Quacks-of-Quedlinburg-Quackies-Team-Code_e2cc0c6d"
+        },
+        {
+            "type": "java",
+            "name": "Current File",
+            "request": "launch",
+            "mainClass": "${file}"
+        },
+        {
+            "type": "java",
+            "name": "QuacksRunner",
+            "request": "launch",
+            "mainClass": "QuacksRunner",
+            "projectName": "Quacks-of-Quedlinburg-Quackies-Team-Code_c598a3da"
+        }
+    ]
+}

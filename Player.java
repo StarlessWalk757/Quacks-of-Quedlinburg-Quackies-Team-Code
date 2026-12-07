@@ -17,6 +17,15 @@ public class Player {
     Cauldron cauldron;
     private ArrayList<Token> tokenList;
     private int maxCherryBombNum;
+    private ArrayList<Token> pendingDraw = new ArrayList<Token>();
+    private boolean drawnFirstWhite;
+    private boolean restartOffered;
+    private boolean fortuneDrawUsed;
+    private int orangeBonus;
+
+    public void setOrangeBonus(int orangeBonus) {
+        this.orangeBonus = orangeBonus;
+    }
 
     public Player(String name, int ver) {
         playerName = name;
@@ -27,12 +36,22 @@ public class Player {
         cauldron = new Cauldron();
         maxCherryBombNum = 7;
         hasFlask = true;
+        numRubies = 1;
+        orangeBonus = 0;
     }
 
     public boolean useFlask() {
         if (!hasFlask) {
             return false;
         }
+        if (!takeBackLast()) {
+            return false;
+        }
+        hasFlask = false;
+        return true;
+    }
+
+    public boolean takeBackLast() {
         Token last = cauldron.removeLast();
         if (last == null) {
             return false;
@@ -44,9 +63,38 @@ public class Player {
         } else {
             potPosition = index;
         }
-        hasFlask = false;
         updateExploded();
         return true;
+    }
+
+    public void restartBrewing() {
+        cauldron = new Cauldron();
+        bag = new ArrayList<>(tokenList);
+        Collections.shuffle(bag);
+        exploded = false;
+        stopped = false;
+        potPosition = startPosition();
+        pendingDraw = new ArrayList<Token>();
+    }
+
+    public void gainChip(Token t) {
+        tokenList.add(t);
+        bag.add(t);
+    }
+
+    public boolean removeChip(Token t) {
+        bag.remove(t);
+        return tokenList.remove(t);
+    }
+
+    public void resetStart() {
+        if (cauldron.lastChipIndex() < 0) {
+            potPosition = startPosition();
+        }
+    }
+
+    public void fillFlask() {
+        hasFlask = true;
     }
 
     public void stopDrawing() {
@@ -79,12 +127,26 @@ public class Player {
         }
     }
 
-    public void placeToken(Token t) {
-        potPosition = potPosition + t.getNumSpaces();
-        if (potPosition > cauldron.getTotalSpaces() - 1) {
-            potPosition = cauldron.getTotalSpaces() - 1;
+    public boolean placeToken(Token t) {
+        int steps = t.getNumSpaces();
+        if(t.getName().equals("Orange Pumpkin")){
+            steps += orangeBonus;
         }
+        int target = potPosition + steps;
+        if (target > cauldron.getTotalSpaces() - 1) {
+            target = cauldron.getTotalSpaces() - 1;
+        }
+        if (cauldron.isTaken(target)) {
+            bag.add(t);
+            stopped = true;
+            return false;
+        }
+        potPosition = target;
         cauldron.placeAt(potPosition, t);
+        if (potPosition >= cauldron.getTotalSpaces() - 1) {
+            stopped = true;
+        }
+        return true;
     }
 
     public void moveLastToken(int spaces) {
@@ -98,6 +160,9 @@ public class Player {
             potPosition = cauldron.getTotalSpaces() - 1;
         }
         cauldron.placeAt(potPosition, t);
+        if (potPosition >= cauldron.getTotalSpaces() - 1) {
+            stopped = true;
+        }
     }
 
     public void returnToBag(Token t) {
@@ -154,6 +219,38 @@ public class Player {
         exploded = false;
         stopped = false;
         potPosition = startPosition();
+        pendingDraw = new ArrayList<Token>();
+        drawnFirstWhite = false;
+        restartOffered = false;
+        fortuneDrawUsed = false;
+    }
+
+    public boolean hasDrawnFirstWhite() {
+        return drawnFirstWhite;
+    }
+
+    public void setDrawnFirstWhite(boolean b) {
+        drawnFirstWhite = b;
+    }
+
+    public boolean isRestartOffered() {
+        return restartOffered;
+    }
+
+    public void setRestartOffered(boolean b) {
+        restartOffered = b;
+    }
+
+    public boolean isFortuneDrawUsed() {
+        return fortuneDrawUsed;
+    }
+
+    public void setFortuneDrawUsed(boolean b) {
+        fortuneDrawUsed = b;
+    }
+
+    public ArrayList<Token> getPendingDraw() {
+        return pendingDraw;
     }
 
     private int startPosition() {

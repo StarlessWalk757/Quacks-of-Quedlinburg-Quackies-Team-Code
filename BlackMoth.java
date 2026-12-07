@@ -38,8 +38,10 @@ public class BlackMoth extends Token {
         if (beatsLeft && beatsRight) {
             p.moveDroplet(1);
             p.addRubies(1);
+            g.addEvent(p.getPlayerName() + " has more black chips than both neighbors: droplet +1 and 1 ruby");
         } else if (beatsLeft || beatsRight) {
             p.moveDroplet(1);
+            g.addEvent(p.getPlayerName() + " has more black chips than one neighbor: droplet +1");
         }
     }
 

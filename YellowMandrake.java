@@ -19,7 +19,11 @@ public class YellowMandrake extends Token {
         for (int i = 1; i < tokens.size(); i++) {
             if (tokens.get(i) == this) {
                 if (tokens.get(i - 1) instanceof WhiteCherryBomb) {
-                    p.returnToBag(tokens.get(i - 1));
+                    Token white = tokens.get(i - 1);
+                    p.returnToBag(white);
+                    if (g != null) {
+                        g.addEvent(p.getPlayerName() + "'s yellow chip puts the white " + white.getNumSpaces() + " right before it back in the bag");
+                    }
                 }
             }
         }

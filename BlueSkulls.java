@@ -44,6 +44,11 @@ public class BlueSkulls extends Token {
             }
         }
 
+        if (g != null) {
+            String what = chosen == null ? "puts them all back" : "places a " + Game.chipName(chosen);
+            g.addEvent(p.getPlayerName() + "'s blue " + getNumSpaces() + " lets them draw " + drawn.size()
+                    + (drawn.size() == 1 ? " chip" : " chips") + " and they " + what);
+        }
         if (chosen != null && p.placeToken(chosen)) {
             chosen.onPlace(p, g);
         }

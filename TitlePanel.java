@@ -59,6 +59,10 @@ public class TitlePanel extends JPanel implements MouseListener, KeyListener {
         setFocusable(true);
     }
 
+    public void openPlayerPicker() {
+        choosingPlayers = true;
+    }
+
     public void addNotify() {
         super.addNotify();
         requestFocusInWindow();
@@ -220,7 +224,7 @@ public class TitlePanel extends JPanel implements MouseListener, KeyListener {
         if (choosingPlayers) {
             for (int i = 0; i < countButtons.length; i++) {
                 if (countButtons[i] != null && countButtons[i].contains(p)) {
-                    frame.startHumanGame(i + 1);
+                    frame.showSeatPicker(i + 1);
                     return;
                 }
             }

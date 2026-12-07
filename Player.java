@@ -36,6 +36,7 @@ public class Player {
         cauldron = new Cauldron();
         maxCherryBombNum = 7;
         hasFlask = true;
+        numRubies = 1;
         orangeBonus = 0;
     }
 
@@ -142,6 +143,9 @@ public class Player {
         }
         potPosition = target;
         cauldron.placeAt(potPosition, t);
+        if (potPosition >= cauldron.getTotalSpaces() - 1) {
+            stopped = true;
+        }
         return true;
     }
 
@@ -156,6 +160,9 @@ public class Player {
             potPosition = cauldron.getTotalSpaces() - 1;
         }
         cauldron.placeAt(potPosition, t);
+        if (potPosition >= cauldron.getTotalSpaces() - 1) {
+            stopped = true;
+        }
     }
 
     public void returnToBag(Token t) {

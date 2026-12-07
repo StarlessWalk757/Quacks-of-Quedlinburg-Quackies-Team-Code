@@ -11,26 +11,20 @@ public class AIPlayer extends Player {
     }
 
     public double explodeChance() {
-    int totalChips = getBag().size();
-    if (totalChips == 0) {
-        return 0.0;
-    }
-    int badChips = 0;
-    int safeLimit = getMaxCherryBombNum() - getWhiteChipTotal();
-
-    for (int i = 0; i < getBag().size(); i++) {
-
-        Token token = getBag().get(i);
-
-        if (token.getName().equalsIgnoreCase("White Cherry Bomb")
-                && token.getNumSpaces() > safeLimit) {
-
-            badChips++;
+        int totalChips = getBag().size();
+        if (totalChips == 0) {
+            return 0.0;
         }
+        int badChips = 0;
+        int safeLimit = getMaxCherryBombNum() - getWhiteChipTotal();
+        for (int i = 0; i < getBag().size(); i++) {
+            Token token = getBag().get(i);
+            if (token.getName().equalsIgnoreCase("White Cherry Bomb") && token.getNumSpaces() > safeLimit) {
+                badChips++;
+            }
+        }
+        return (double) badChips / totalChips;
     }
-
-    return (double) badChips / totalChips;
-}
 
     public boolean wantsToDraw() {
 
@@ -116,21 +110,17 @@ public class AIPlayer extends Player {
 
         return false;
     }
+
     public int getWhiteChipTotal() {
-
-    int total = 0;
-
-    for (int i = 0; i < getPlacedTokens().size(); i++) {
-
-        Token token = getPlacedTokens().get(i);
-
-        if (token.getName().equalsIgnoreCase("White Cherry Bomb")) {
-            total += token.getNumSpaces();
+        int total = 0;
+        for (int i = 0; i < getPlacedTokens().size(); i++) {
+            Token token = getPlacedTokens().get(i);
+            if (token.getName().equalsIgnoreCase("White Cherry Bomb")) {
+                total += token.getNumSpaces();
+            }
         }
+        return total;
     }
-
-    return total;
-}
 
     public int chooseFortuneOption(int cardId, Game g) {
         if (cardId == 0) {
@@ -160,7 +150,13 @@ public class AIPlayer extends Player {
             }
             return 0;
         } else if (cardId == 10) {
-            if (g.getRound() <= 5) {
+            boolean hasWhiteOne = false;
+            for (int i = 0; i < getTokenList().size(); i++) {
+                if (getTokenList().get(i) instanceof WhiteCherryBomb && getTokenList().get(i).getNumSpaces() == 1) {
+                    hasWhiteOne = true;
+                }
+            }
+            if (g.getRound() <= 5 && hasWhiteOne) {
                 return 1;
             }
             return 0;

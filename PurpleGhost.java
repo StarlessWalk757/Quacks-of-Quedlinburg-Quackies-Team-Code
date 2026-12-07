@@ -25,14 +25,21 @@ public class PurpleGhost extends Token {
             return;
         }
 
+        String bonus;
         if (cnt == 1) {
             p.addVP(1);
+            bonus = "+1 point";
         } else if (cnt == 2) {
             p.addVP(1);
             p.addRubies(1);
-        } else if (cnt >= 3) {
+            bonus = "+1 point and 1 ruby";
+        } else {
             p.addVP(2);
             p.moveDroplet(1);
+            bonus = "+2 points and droplet +1";
+        }
+        if (g != null) {
+            g.addEvent(p.getPlayerName() + "'s " + cnt + " purple " + (cnt == 1 ? "chip" : "chips") + ": " + bonus);
         }
     }
 }

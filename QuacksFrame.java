@@ -59,6 +59,21 @@ public class QuacksFrame extends JFrame {
         showGame();
     }
 
+    public void showPlayerCount() {
+        titlePanel = new TitlePanel(this);
+        titlePanel.openPlayerPicker();
+        switchTo(titlePanel);
+    }
+
+    public void showSeatPicker(int humans) {
+        switchTo(new SeatPickerPanel(this, humans));
+    }
+
+    public void startSeatedGame(ArrayList<String> names, boolean[] human) {
+        g = new Game(names, 1, human);
+        showGame();
+    }
+
     public void switchTo(JPanel p) {
         getContentPane().removeAll();
         add(p);

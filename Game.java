@@ -21,6 +21,18 @@ public class Game {
     }
 
     public Game(ArrayList<String> playerNames, int version, int numHumans) {
+        this(playerNames, version, firstSeats(playerNames.size(), numHumans));
+    }
+
+    private static boolean[] firstSeats(int size, int numHumans) {
+        boolean[] human = new boolean[size];
+        for (int i = 0; i < size && i < numHumans; i++) {
+            human[i] = true;
+        }
+        return human;
+    }
+
+    public Game(ArrayList<String> playerNames, int version, boolean[] human) {
         this.version = version;
         players = new ArrayList<Player>();
         scoreboard = new Scoreboard();
@@ -33,7 +45,7 @@ public class Game {
 
         for (int i = 0; i < playerNames.size(); i++) {
             Player p;
-            if (i < numHumans) {
+            if (i < human.length && human[i]) {
                 p = new Player(playerNames.get(i), version);
             } else {
                 p = new AIPlayer(playerNames.get(i), version);
@@ -68,15 +80,22 @@ public class Game {
             }
             events.add("Round 6: everyone adds a white 1 to their chips");
         }
+        if (round == 2) {
+            events.add("The yellow book comes out: yellow chips can be bought from now on");
+        } else if (round == 3) {
+            events.add("The purple book comes out: purple chips can be bought from now on");
+        }
 
         for (int i = 0; i < players.size(); i++) {
             players.get(i).setMaxCherryBombNum(7);
         }
 
         revealFortune();
-        if(fortuneIs(22)){
-            for(int i = 0; i < players.size(); i++){
+        for(int i = 0; i < players.size(); i++){
+            if(fortuneIs(22)){
                 players.get(i).setOrangeBonus(1);
+            } else {
+                players.get(i).setOrangeBonus(0);
             }
         }
         giveRatTails();
@@ -387,12 +406,23 @@ public class Game {
         int leaderPoints = mostPoints();
         for (int i = 0; i < players.size(); i++) {
             Player p = players.get(i);
-            int tails = scoreboard.countRatTails(leaderPoints, p.getNumVictoryPts());
+            int tails = 0;
+            if (round >= 2) {
+                tails = scoreboard.countRatTails(leaderPoints, p.getNumVictoryPts());
+            }
             if (fortuneIs(2)) {
                 tails = tails * 2;
             }
             p.setRatTails(tails);
+            if (tails > 0) {
+                events.add("Rats: " + p.getPlayerName() + " gets " + tails + (tails == 1 ? " rat tail" : " rat tails")
+                        + " and starts " + tails + (tails == 1 ? " space" : " spaces") + " past their droplet");
+            }
         }
+    }
+
+    public void addEvent(String e) {
+        events.add(e);
     }
 
     public void brewingPhase(Player p) {
@@ -405,6 +435,12 @@ public class Game {
             Player p = players.get(i);
             if (!p.hasExploded()) {
                 furthest = Math.max(furthest, lastChipSpace(p));
+            }
+        }
+        for (int i = 0; i < players.size(); i++) {
+            Player p = players.get(i);
+            if (p.hasExploded() && lastChipSpace(p) > furthest) {
+                events.add(p.getPlayerName() + " got the furthest but exploded, so they can't roll the bonus die");
             }
         }
         if (furthest >= 0) {
@@ -535,17 +571,43 @@ public class Game {
             p.addVP(bonus);
             events.add(p.getPlayerName() + ": +" + bonus + " points from leftover coins and rubies");
         }
+        if (tieWasBroken()) {
+            ArrayList<Player> winners = getWinners();
+            events.add("Tie on points! " + winners.get(0).getPlayerName()
+                    + " got furthest in their pot in the last round, so they win the tie");
+        }
     }
 
     public ArrayList<Player> getWinners() {
         int best = mostPoints();
-        ArrayList<Player> winners = new ArrayList<Player>();
+        ArrayList<Player> tied = new ArrayList<Player>();
         for (int i = 0; i < players.size(); i++) {
             if (players.get(i).getNumVictoryPts() == best) {
-                winners.add(players.get(i));
+                tied.add(players.get(i));
+            }
+        }
+        int furthest = -1;
+        for (int i = 0; i < tied.size(); i++) {
+            furthest = Math.max(furthest, lastChipSpace(tied.get(i)));
+        }
+        ArrayList<Player> winners = new ArrayList<Player>();
+        for (int i = 0; i < tied.size(); i++) {
+            if (lastChipSpace(tied.get(i)) == furthest) {
+                winners.add(tied.get(i));
             }
         }
         return winners;
+    }
+
+    public boolean tieWasBroken() {
+        int best = mostPoints();
+        int tied = 0;
+        for (int i = 0; i < players.size(); i++) {
+            if (players.get(i).getNumVictoryPts() == best) {
+                tied++;
+            }
+        }
+        return tied > getWinners().size();
     }
 
     public boolean isLastRound() {

@@ -61,11 +61,14 @@ public class CauldronView {
     };
     private int[][] SPOTS;
     private int[] FLASK_SPOT;
+    private int[] BOWL_SPOT;
+    private String colorName;
 
     private Player player;
     private String boardImage;
     private int x, y, width, height;
     private Image cauldronImg;
+    private boolean myTurn;
 
     public CauldronView(Player player, String boardImage) {
         this.player = player;
@@ -76,17 +79,25 @@ public class CauldronView {
         }
         this.cauldronImg = QuacksPanel.loadImage(name, true);
         if (name.contains("blue")) {
+            colorName = "blue";
             SPOTS = BLUE_SPOTS;
             FLASK_SPOT = new int[] { 870, 869 };
+            BOWL_SPOT = new int[] { 704, 883 };
         } else if (name.contains("green")) {
+            colorName = "green";
             SPOTS = GREEN_SPOTS;
             FLASK_SPOT = new int[] { 864, 867 };
+            BOWL_SPOT = new int[] { 704, 884 };
         } else if (name.contains("red")) {
+            colorName = "red";
             SPOTS = RED_SPOTS;
             FLASK_SPOT = new int[] { 866, 876 };
+            BOWL_SPOT = new int[] { 696, 898 };
         } else {
+            colorName = "yellow";
             SPOTS = YELLOW_SPOTS;
             FLASK_SPOT = new int[] { 860, 888 };
+            BOWL_SPOT = new int[] { 695, 899 };
         }
     }
 
@@ -120,6 +131,78 @@ public class CauldronView {
 
     public int plateHeight() {
         return height * 174 / 1000;
+    }
+
+    public int boxHeight() {
+        return width * 40 / 330;
+    }
+
+    public Rectangle getFrameBounds() {
+        return new Rectangle(x - 5, y - 5, width + 10, height + boxHeight() + 11);
+    }
+
+    public Player getPlayer() {
+        return player;
+    }
+
+    public String getColorName() {
+        return colorName;
+    }
+
+    public void setMyTurn(boolean myTurn) {
+        this.myTurn = myTurn;
+    }
+
+    public Color turnColor() {
+        if (colorName.equals("blue")) {
+            return new Color(70, 150, 255);
+        } else if (colorName.equals("green")) {
+            return new Color(60, 220, 110);
+        } else if (colorName.equals("red")) {
+            return new Color(255, 75, 60);
+        }
+        return new Color(255, 205, 40);
+    }
+
+    public static double pulse() {
+        return (Math.sin(System.currentTimeMillis() / 220.0) + 1) / 2;
+    }
+
+    public void drawTurnArrow(Graphics g) {
+        if (!myTurn) {
+            return;
+        }
+        Rectangle f = getFrameBounds();
+        double size = Math.min(1.0, width / 310.0);
+        int bob = (int) (3 * size * pulse());
+        int cx = f.x + f.width / 2;
+        int tip = f.y + (int) (6 * size) + bob;
+        int headH = (int) (15 * size);
+        int headW = (int) (20 * size);
+        int shaftW = (int) (7 * size);
+        int top = f.y - (int) (22 * size) + bob;
+        Polygon arrow = new Polygon(
+                new int[] { cx - shaftW, cx + shaftW, cx + shaftW, cx + headW, cx, cx - headW, cx - shaftW },
+                new int[] { top, top, tip - headH, tip - headH, tip, tip - headH, tip - headH }, 7);
+        Graphics2D g2 = (Graphics2D) g;
+        Stroke old = g2.getStroke();
+        g.setColor(turnColor());
+        g.fillPolygon(arrow);
+        g2.setStroke(new BasicStroke(Math.max(1.5f, (float) (2.5 * size)), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(new Color(40, 25, 15));
+        g.drawPolygon(arrow);
+        g2.setStroke(old);
+    }
+
+    public void drawPreview(Graphics g, String line1, String line2, Color box, Color text) {
+        Color back = new Color(box.getRed(), box.getGreen(), box.getBlue(), 55);
+        Rectangle f = getFrameBounds();
+        g.setColor(back);
+        g.fillRoundRect(f.x, f.y, f.width, f.height, 20, 20);
+        if (cauldronImg != null) {
+            g.drawImage(cauldronImg, x, y, width, height, null);
+        }
+        drawStatusBox(g, line1, line2, box, text);
     }
 
     public void draw(Graphics g) {
@@ -157,7 +240,89 @@ public class CauldronView {
             }
         }
 
+        drawPieces(g);
         drawStatus(g);
+    }
+
+    private void drawPieces(Graphics g) {
+        if (player == null) {
+            return;
+        }
+        Graphics2D g2 = (Graphics2D) g;
+        Stroke old = g2.getStroke();
+
+        Point plate = flaskCenter();
+        String flaskName = player.isHasFlask() ? colorName + "_flask_full.png" : "flask_empty.png";
+        Image flask = QuacksPanel.loadImage(flaskName, true);
+        int fh = plateHeight() * 3 / 2;
+        if (flask != null) {
+            int fw = flask.getWidth(null) * fh / flask.getHeight(null);
+            g.drawImage(flask, plate.x - fw / 2, plate.y - fh + plateHeight() / 3, fw, fh, null);
+        } else {
+            int fw = fh * 2 / 3;
+            int fx = plate.x - fw / 2;
+            int fy = plate.y - fh + plateHeight() / 3;
+            g.setColor(new Color(220, 230, 240));
+            g.drawRect(fx + fw / 2 - 4, fy, 8, fh / 4);
+            g.drawOval(fx, fy + fh / 4, fw, fh * 3 / 4);
+            if (player.isHasFlask()) {
+                g.setColor(new Color(150, 220, 120));
+                g.fillOval(fx + 3, fy + fh / 4 + 3, fw - 6, fh * 3 / 4 - 6);
+            }
+        }
+
+        Point drop = spaceCenter(player.getDropletLocation());
+        Image droplet = QuacksPanel.loadImage(colorName + "_droplet.png", false);
+        if (droplet != null) {
+            int size = Math.max(12, width * 20 / 330);
+            g.drawImage(droplet, drop.x - size / 2, drop.y - size / 2, size, size, null);
+        } else {
+            int dot = Math.max(8, width / 40);
+            g.setColor(new Color(40, 110, 220));
+            g.fillOval(drop.x - dot / 2, drop.y - dot / 2, dot, dot);
+            g.setColor(Color.WHITE);
+            g.drawOval(drop.x - dot / 2, drop.y - dot / 2, dot, dot);
+        }
+
+        int last = player.getCauldron().lastChipIndex();
+        int scoreIndex = Math.min((last < 0 ? player.getPotPosition() : last) + 1, SPOTS.length - 1);
+        Point score = spaceCenter(scoreIndex);
+        int ring = Math.max(14, width * 24 / 330);
+        g2.setStroke(new BasicStroke(Math.max(3, width / 80)));
+        g.setColor(new Color(60, 35, 10, 200));
+        g.drawOval(score.x - ring / 2, score.y - ring / 2, ring, ring);
+        g2.setStroke(new BasicStroke(Math.max(2, width / 130)));
+        g.setColor(new Color(255, 205, 40));
+        g.drawOval(score.x - ring / 2, score.y - ring / 2, ring, ring);
+        g2.setStroke(old);
+
+        Point rat;
+        int ratSize;
+        if (player.getRatTails() > 0) {
+            rat = spaceCenter(Math.min(player.getDropletLocation() + player.getRatTails(), SPOTS.length - 1));
+            ratSize = Math.max(14, width * 20 / 330);
+        } else {
+            rat = new Point(x + (width * BOWL_SPOT[0]) / 1000, y + (height * BOWL_SPOT[1]) / 1000);
+            ratSize = Math.max(12, width * 24 / 330);
+        }
+        Image ratImg = QuacksPanel.loadImage("rat_" + colorName + ".png", false);
+        if (ratImg != null) {
+            g.drawImage(ratImg, rat.x - ratSize / 2, rat.y - ratSize / 2, ratSize, ratSize, null);
+        } else {
+            g.setColor(new Color(90, 60, 40));
+            g2.setStroke(new BasicStroke(Math.max(1, width / 160)));
+            g.drawOval(rat.x - ratSize / 2, rat.y - ratSize / 2, ratSize, ratSize);
+        }
+
+        if (player.hasExploded()) {
+            int arm = width * 60 / 330;
+            Point c = spaceCenter(0);
+            g.setColor(new Color(200, 30, 30, 160));
+            g2.setStroke(new BasicStroke(Math.max(8, width / 40)));
+            g.drawLine(c.x - arm, c.y - arm, c.x + arm, c.y + arm);
+            g.drawLine(c.x - arm, c.y + arm, c.x + arm, c.y - arm);
+        }
+        g2.setStroke(old);
     }
 
     private Image loadTokenImage(Token token) {
@@ -238,15 +403,15 @@ public class CauldronView {
 
     private void drawFrameBack(Graphics g) {
         Color c = statusColor(player);
+        Rectangle f = getFrameBounds();
         g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), 55));
-        g.fillRoundRect(x - 5, y - 5, width + 10, height + 51, 20, 20);
+        g.fillRoundRect(f.x, f.y, f.width, f.height, 20, 20);
     }
 
     private void drawStatus(Graphics g) {
         String name = "Player";
         int rubies = 0;
         String status = "Brewing";
-        Color box = statusColor(player);
 
         if (player != null) {
             name = player.getPlayerName();
@@ -258,21 +423,38 @@ public class CauldronView {
             }
         }
 
+        String stats = null;
+        if (player != null) {
+            stats = "Score: " + player.getNumVictoryPts() + "  |  White: " + player.getWhiteChipTotal()
+                    + " (max " + player.getMaxCherryBombNum() + ")  |  Bag: " + player.getBag().size();
+        }
+        Color box = statusColor(player);
+        Color text = statusTextColor(player);
+        drawStatusBox(g, name + "  |  " + status + "  |  Rubies: " + rubies, stats, box, text);
+    }
+
+    private void drawStatusBox(Graphics g, String line1, String line2, Color box, Color text) {
         int boxY = y + height + 3;
-        int boxHeight = 40;
+        int boxH = boxHeight();
         g.setColor(box);
-        g.fillRoundRect(x, boxY, width, boxHeight, 14, 14);
+        g.fillRoundRect(x, boxY, width, boxH, 14, 14);
 
         Graphics2D g2 = (Graphics2D) g;
         Stroke old = g2.getStroke();
-        g2.setStroke(new BasicStroke(5));
-        g.drawRoundRect(x - 5, y - 5, width + 10, height + 51, 20, 20);
+        g2.setStroke(new BasicStroke(Math.max(5, width / 66)));
+        Rectangle f = getFrameBounds();
+        g.drawRoundRect(f.x, f.y, f.width, f.height, 20, 20);
         g2.setStroke(old);
 
-        String statusText = name + "  |  " + status + "  |  Rubies: " + rubies;
-        g.setColor(statusTextColor(player));
-        g.setFont(new Font("Serif", Font.BOLD, Math.max(12, width / 25)));
+        g.setColor(text);
+        g.setFont(new Font("Serif", Font.BOLD, Math.max(7, width / 25)));
         FontMetrics fm = g.getFontMetrics();
-        g.drawString(statusText, x + (width - fm.stringWidth(statusText)) / 2, boxY + fm.getAscent() + 2);
+        g.drawString(line1, x + (width - fm.stringWidth(line1)) / 2, boxY + boxH * 18 / 40);
+
+        if (line2 != null) {
+            g.setFont(new Font("SansSerif", Font.PLAIN, Math.max(6, width * 13 / 330)));
+            fm = g.getFontMetrics();
+            g.drawString(line2, x + (width - fm.stringWidth(line2)) / 2, boxY + boxH * 34 / 40 - 3);
+        }
     }
 }

@@ -6,7 +6,7 @@ public class FortuneDeck {
     public FortuneDeck() {
         String[] cardTexts = {
                 "Use your rat stone normally OR pass up on 1-3 rat tails and take that many rubies (1-3) instead.",
-                "Draw 4 chips from your bag. You may trade 1 of them for a chip of the same color with the next higher value. If you can't, make it 1 value 1 green 1-chip. Put all the chips back into the bag.",
+                "Draw 4 chips from your bag. You may trade 1 of them for a chip of the same color with the next higher value. If you can't, take 1 green 1-chip instead. Put all the chips back into the bag.",
                 "Double the number of rat tails in this round.",
                 "Move your droplet 2 spaces forward OR take 1 purple chip.",
                 "Take 1 black chip OR any one 2-chip OR 3 rubies.",
